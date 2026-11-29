@@ -62,7 +62,7 @@ $tier = $summary['tier'];
 
 $navItems = [
     ['label' => 'Overview',           'icon' => 'fa-house',           'href' => '#overview',            'active' => true,  'upcoming' => false],
-    ['label' => 'My Profile',         'icon' => 'fa-id-card',         'href' => '#profile',             'active' => false, 'upcoming' => false],
+    ['label' => 'My Profile',         'icon' => 'fa-id-card',         'href' => 'profile.php',          'active' => false, 'upcoming' => false],
     ['label' => 'My Products',        'icon' => 'fa-box-open',        'href' => '#registered-products', 'active' => false, 'upcoming' => false],
     ['label' => 'Register Box Code',  'icon' => 'fa-qrcode',          'href' => 'claim.php',            'active' => false, 'upcoming' => false],
     ['label' => 'My Purchase Claims', 'icon' => 'fa-receipt',         'href' => '#purchase-claims',     'active' => false, 'upcoming' => false],

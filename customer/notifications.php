@@ -109,7 +109,7 @@ function customer_notification_meta(string $type): array
             <nav class="vb-sidebar-nav" aria-label="Customer Navigation">
                 <div class="vb-nav-section-label">My Loyalty Account</div>
                 <a href="dashboard.php#overview" class="vb-nav-link"><span><i class="fa-solid fa-house me-2"></i>Overview</span></a>
-                <a href="dashboard.php#profile" class="vb-nav-link"><span><i class="fa-solid fa-id-card me-2"></i>My Profile</span></a>
+                <a href="profile.php" class="vb-nav-link"><span><i class="fa-solid fa-id-card me-2"></i>My Profile</span></a>
                 <a href="dashboard.php#registered-products" class="vb-nav-link"><span><i class="fa-solid fa-box-open me-2"></i>My Products</span></a>
                 <a href="claim.php" class="vb-nav-link"><span><i class="fa-solid fa-qrcode me-2"></i>Register Box Code</span></a>
                 <a href="dashboard.php#purchase-claims" class="vb-nav-link"><span><i class="fa-solid fa-receipt me-2"></i>My Purchase Claims</span></a>
