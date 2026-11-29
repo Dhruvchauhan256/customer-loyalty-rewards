@@ -113,3 +113,21 @@ This document records every design, operational, security, and deployment assump
   1. Deducting points immediately on submission and issuing a `refund_redemption` entry on rejection.
   2. Reserving stock only at admin approval time.
 - **Why Selected:** Matches the requirement to deduct points only upon successful approval while still preventing race-condition overselling of limited reward stock. (`seed.sql` historical `RDM-2026-0001..0003` rows remain preserved as-is.)
+
+## 18. Formula-Safe CSV Exports for Admin Reports
+- **Assumption:** Administrative CSV exports (`admin/reports.php`, `admin/export_batch_csv.php`) may be opened in Microsoft Excel or LibreOffice Calc, where cell values starting with `=`, `+`, `-`, `@`, tab, or carriage return can trigger spreadsheet formula injection.
+- **Alternatives Considered:**
+  1. Exporting raw strings with standard `fputcsv()` quoting only.
+- **Why Selected:** Prefixing dangerous leading characters (including after leading whitespace) with a single-quote neutralization prefix preserves exported reporting data while protecting administrators' workstations from formula execution.
+
+## 19. Forward-Only Support Ticket Status Transitions & Customer Reopen Rule
+- **Assumption:** Administrators advance support tickets strictly forward (`Open` -> `In Progress` -> `Resolved` -> `Closed`) and cannot reopen a `Closed` ticket. Customers can reply to `Open`, `In Progress`, or `Resolved` tickets (a customer reply on a `Resolved` ticket reopens it to `Open`), whereas `Closed` tickets block all further replies.
+- **Alternatives Considered:**
+  1. Allowing arbitrary bidirectional status jumps by admins and post-closure replies.
+- **Why Selected:** Prevents accidental status regressions in audit logs and gives clear lifecycle finality once a support issue is closed.
+
+## 20. Non-Blocking Transactional Email Outbox (`MAIL_MODE=log` / `smtp`)
+- **Assumption:** Transactional emails (registration, claim decisions, points credits, reward fulfillment, support replies) are persisted in `email_deliveries` with a unique `dedup_key` and dispatched via PHPMailer when `MAIL_MODE=smtp`, or logged safely without network calls when `MAIL_MODE=log`. SMTP connection failures mark the outbox row `failed` for retry (`email_retry_failed()`) without rolling back the business transaction.
+- **Alternatives Considered:**
+  1. Synchronous inline `mail()` / SMTP calls that abort registration or claim approval on relay timeout.
+- **Why Selected:** Ensures local XAMPP evaluation works offline in `log` mode and prevents external SMTP outages from corrupting or blocking core loyalty transactions.

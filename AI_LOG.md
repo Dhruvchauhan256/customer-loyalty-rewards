@@ -19,6 +19,18 @@ This log records key architectural decisions made while directing AI during the 
 4. **Task 4 — Shared Auth Service & RBAC Boundary:**
    - **Decision:** Extracted database registration/login logic into `includes/auth_service.php` so both `login.php`/`register.php` and `tests/task4_auth_test.php` execute the exact same prepared-statement and session-regeneration code paths, while blocking role injection (`role = 'customer'` forced server-side).
 
+5. **Task 14 — Admin Reports & Formula-Safe CSV Exports:**
+   - **Decision:** Built `admin/reports.php` and `includes/admin_reports_service.php` using date-range, product, and status PDO prepared statements over existing verified tables, and applied spreadsheet formula-injection neutralization (`=`, `+`, `-`, `@` prefixes) to all exported CSV cells.
+
+6. **Task 15 — Customer Support & Forward-Only Ticket Transitions:**
+   - **Decision:** Implemented customer/admin ticket workflows (`support_tickets`, `support_ticket_messages`) with strict customer isolation, unique ticket numbers, transactional audit logging, customer notifications, and forward-only admin status transitions (`Open` -> `In Progress` -> `Resolved` -> `Closed`, verified in commit `efc7e46`).
+
+7. **Task 16 — Transactional Email Outbox & SMTP Failure Isolation:**
+   - **Decision:** Added `includes/email_service.php` with PHPMailer SMTP support, `MAIL_MODE=log` local development mode, and an `email_deliveries` outbox table using unique `dedup_key` constraints so SMTP outages never roll back or block core registration, claim, redemption, or support transactions.
+
+8. **Task 17–20 — Security Audit, Responsive Polish, Browser QA & Production Readiness:**
+   - **Decision:** Hardened Content-Security-Policy headers, login rate limiting, path-traversal checks (`docs/SECURITY_AUDIT.md`), responsive mobile navigation (`docs/QA_REPORT.md`), and production environment templates (`.env.production.example` with `SESSION_FORCE_SECURE=true`).
+
 ---
 
 ## Genuine AI Mistakes Identified & Fixed
@@ -34,3 +46,7 @@ This log records key architectural decisions made while directing AI during the 
 ### Mistake 3: Unquoted Path With Spaces Launching `mysqld.exe` in Windows PowerShell (`tests/` runner)
 - **What Happened:** When running live MariaDB 10.4 verification on Windows, passing `--datadir=$tmpData` unquoted inside `Start-Process -ArgumentList` truncated the path at the space in the Windows username (`C:\Users\DHRUV\`), causing `mysqld.exe` to abort with `Errcode: 2`.
 - **How Identified & Fixed:** Diagnosed by redirecting `mysqld.exe` stderr output, then fixed by explicitly quoting `--basedir` and `--datadir` arguments in the test runner.
+
+### Mistake 4: Mismatched Environment Variable Names in `docs/PRODUCTION_CHECKLIST.md`
+- **What Happened:** While writing `docs/PRODUCTION_CHECKLIST.md` in Task 20, the checklist initially referenced `APP_HMAC_SECRET`, `APP_ENCRYPTION_KEY`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_ENCRYPTION`, `MAIL_USERNAME`, and `MAIL_PASSWORD` instead of the actual variable names read by `config/config.php` and `.env.production.example` (`APP_CODE_HMAC_KEY`, `APP_CODE_ENC_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_ENCRYPTION`, `SMTP_USERNAME`, `SMTP_PASSWORD`).
+- **How Identified & Fixed:** Caught by cross-checking `tests/task19_qa_test.php` and `.env.production.example` before finalizing Task 20 tests, and corrected in `docs/PRODUCTION_CHECKLIST.md` so all deployment instructions match the runtime environment parser.

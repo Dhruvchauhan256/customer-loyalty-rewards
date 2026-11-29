@@ -9,6 +9,7 @@
 | **Backend Runtime** | **Core PHP 8+** (`declare(strict_types=1);`) | Strict assignment requirement; modular helper architecture stays clear and explainable for viva defense. |
 | **Database & Driver** | **MySQL / MariaDB (InnoDB)** via **PHP PDO** | ACID transactions, `FOR UPDATE` row locking, `UNIQUE` constraints, native prepared statements (`ATTR_EMULATE_PREPARES = false`), `utf8mb4` encoding. |
 | **Authentication** | **PHP Sessions** (`use_strict_mode`, `HttpOnly`, `SameSite=Lax`) | Stateful session authentication with `session_regenerate_id(true)` and server-side RBAC guards. |
+| **Email Transport** | **PHPMailer** (via Composer) + `email_deliveries` outbox | Reliable SMTP delivery with `MAIL_MODE=log` fallback, credential redaction, and `dedup_key` idempotency. |
 | **Local Environment** | **XAMPP (Apache + MySQL + PHP 8)** | Zero-friction local setup with `.htaccess` directory protection. |
 
 ---
@@ -25,25 +26,29 @@
                      ▼                                       ▼
 +-----------------------------------------------------------------------------+
 |                    CORE PHP 8+ SERVICE & SECURITY LAYER                     |
-|  config/config.php   : .env parser, key validation, security headers        |
-|  includes/auth.php   : Hardened PHP Sessions, RBAC role guards, Argon/Bcrypt|
-|  includes/csrf.php   : CSPRNG CSRF tokens (hash_equals), e() XSS escaping   |
-|  includes/code_helper.php  : random_bytes(), mod-31 checksum, HMAC, AES-GCM |
-|  includes/fraud_helper.php : Rate limiter, telemetry, receipt review policy |
-|  includes/ledger_helper.php: Atomic balance updates + unique reference keys |
+|  config/config.php           : .env parser, key validation, CSP/headers     |
+|  includes/auth.php & auth_service.php : Sessions, RBAC, login rate limiter  |
+|  includes/csrf.php           : CSPRNG CSRF tokens (hash_equals), e() XSS    |
+|  includes/code_helper.php    : random_bytes(), mod-31, HMAC-SHA256, AES-GCM |
+|  includes/fraud_helper.php   : Rate limiter, telemetry, receipt review      |
+|  includes/ledger_helper.php  : Atomic balance updates + unique reference_key|
+|  includes/claim_service.php & reward_service.php : Claims & redemptions     |
+|  includes/support_service.php & admin_reports_service.php : Support & CSV   |
+|  includes/notification_service.php & email_service.php : Alerts & PHPMailer |
 +----------------------------------------+------------------------------------+
                                          | PHP PDO (Native Prepared + Tx)
                                          ▼
 +-----------------------------------------------------------------------------+
-|                       MYSQL / MARIADB (InnoDB ENGINE)                       |
+|                  MYSQL / MARIADB (InnoDB ENGINE — 15 TABLES)                |
 |  users | products | batches | product_codes | purchase_claims | rewards     |
 |  redemptions | points_ledger | claim_attempts | fraud_alerts | audit_logs   |
+|  notifications | support_tickets | support_ticket_messages | email_deliveries|
 +-----------------------------------------------------------------------------+
 ```
 
 ### Key Directory Boundaries
-- **Publicly Routed Entry Points (Planned Tasks 4–9):** `index.php`, `login.php`, `register.php`, `logout.php`, `customer/*.php`, `admin/*.php`, `api/*.php`, `assets/*`.
-- **Server-Only Protected Directories (Blocked via `.htaccess`):** `config/`, `includes/`, `sql/`, `logs/`, `tests/`, `uploads/receipts/`, and `.env` / `.gitignore` / `.git/`.
+- **Publicly Routed Entry Points:** `index.php`, `login.php`, `register.php`, `logout.php`, `reward_image.php`, `customer/*.php`, `admin/*.php`, `api/*.php`, `assets/*`.
+- **Server-Only Protected Directories (Blocked via `.htaccess`):** `config/`, `includes/`, `sql/`, `logs/`, `tests/`, `docs/`, `uploads/`, `uploads/receipts/`, `vendor/`, and `.env` / `.gitignore` / `.git/`.
 
 ---
 
@@ -101,9 +106,9 @@ Customer submits Box Code (+ optional Receipt if SKU requires_receipt = 1)
 
 ---
 
-## 4. Implemented MySQL Data Model (11 InnoDB Entities)
+## 4. Implemented MySQL Data Model (15 InnoDB Entities)
 
-All tables are defined in [sql/schema.sql](sql/schema.sql) using `InnoDB` and `utf8mb4_unicode_ci` (targeting **MySQL 8.0.16+** or **MariaDB 10.4+** for full `CHECK` constraint enforcement).
+All core tables are defined in [sql/schema.sql](sql/schema.sql) and extended via ordered migrations (`sql/migrations/002_add_notifications_table.sql`, `003_add_support_tickets_tables.sql`, `004_add_email_deliveries_table.sql`) using `InnoDB` and `utf8mb4_unicode_ci` (targeting **MySQL 8.0.16+** or **MariaDB 10.4+** for full `CHECK` constraint enforcement).
 
 ### Table Responsibilities & Constraints
 
@@ -120,6 +125,10 @@ All tables are defined in [sql/schema.sql](sql/schema.sql) using `InnoDB` and `u
 | 9 | `redemptions` | Customer reward orders & delivery fulfillment lifecycle | `PK(id)`, `UNIQUE(redemption_ref)`, `FK(user_id/reward_id) RESTRICT`, `FK(processed_by) SET NULL`, `IDX(user_id, created_at)`, `IDX(status, created_at)` |
 | 10 | `points_ledger` | Immutable append-only audit ledger for point changes | `PK(id)`, `UNIQUE(reference_key)`, `FK(user_id/created_by) RESTRICT`, `CHECK(points_delta <> 0)`, `CHECK(balance_after >= 0 AND balance_after = balance_before + points_delta)`, `IDX(user_id, created_at)`, `IDX(reference_type, reference_id)` |
 | 11 | `audit_logs` | Immutable record of sensitive admin actions | `PK(id)`, `FK(admin_id) RESTRICT`, `IDX(admin_id, created_at)`, `IDX(action)`, `IDX(target_type, target_id)` |
+| 12 | `notifications` | In-app customer & admin notifications (`002`) | `PK(id)`, `FK(user_id) CASCADE`, `IDX(user_id, is_read, created_at)` |
+| 13 | `support_tickets` | Customer support tickets & status workflow (`003`) | `PK(id)`, `UNIQUE(ticket_number)`, `FK(user_id) RESTRICT`, `FK(assigned_admin_id) SET NULL`, `IDX(status, priority)` |
+| 14 | `support_ticket_messages` | Ticket conversation history (`003`) | `PK(id)`, `FK(ticket_id) CASCADE`, `FK(sender_id) RESTRICT`, `IDX(ticket_id, created_at)` |
+| 15 | `email_deliveries` | Transactional SMTP/log email outbox (`004`) | `PK(id)`, `UNIQUE(dedup_key)`, `FK(user_id) SET NULL`, `IDX(status, created_at)` |
 
 ### Deletion & Referential Integrity Rules
 - **Financial & Historical Records (`ON DELETE RESTRICT`):** Accounts, products, batches, codes, claims, redemptions, ledger rows, and audit logs cannot be hard-deleted when referenced—preserving complete accounting integrity and auditability. Accounts are deactivated via `status = 'suspended'`, products/rewards via `is_active = 0`, and batches via `status = 'recalled'`.
@@ -148,4 +157,10 @@ erDiagram
     users ||--o{ points_ledger : "owns_balance"
     users ||--o{ points_ledger : "authored_by"
     users ||--o{ audit_logs : "performs"
+    users ||--o{ notifications : "receives"
+    users ||--o{ support_tickets : "opens"
+    users ||--o{ support_tickets : "assigned_to"
+    support_tickets ||--o{ support_ticket_messages : "contains"
+    users ||--o{ support_ticket_messages : "sends"
+    users ||--o{ email_deliveries : "addressed_to"
 ```
