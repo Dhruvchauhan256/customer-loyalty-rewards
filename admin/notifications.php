@@ -99,6 +99,7 @@ $flashes     = flash_get_all();
                 <a href="batches.php" class="vb-nav-link"><span><i class="fa-solid fa-qrcode me-2"></i>Batches &amp; Box Codes</span></a>
                 <a href="claims.php" class="vb-nav-link"><span><i class="fa-solid fa-receipt me-2"></i>Purchase Verification</span></a>
                 <a href="rewards.php" class="vb-nav-link"><span><i class="fa-solid fa-gift me-2"></i>Reward Management</span></a>
+                <a href="customers.php" class="vb-nav-link"><span><i class="fa-solid fa-users me-2"></i>Customers</span></a>
                 <a href="notifications.php" class="vb-nav-link active d-flex align-items-center justify-content-between">
                     <span><i class="fa-solid fa-bell me-2"></i>Notifications</span>
                     <?php if ($unreadCount > 0 || $pendingCounts['pending_total'] > 0): ?>

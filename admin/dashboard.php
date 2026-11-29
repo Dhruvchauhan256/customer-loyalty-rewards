@@ -57,7 +57,7 @@ $hasTimelineData = count($chartData['monthly_timeline']['labels']) > 0;
 
 $navItems = [
     ['label' => 'Dashboard',             'icon' => 'fa-chart-pie',        'active' => true,  'upcoming' => false, 'href' => 'dashboard.php'],
-    ['label' => 'Customers',             'icon' => 'fa-users',            'active' => false, 'upcoming' => true,  'href' => '#'],
+    ['label' => 'Customers',             'icon' => 'fa-users',            'active' => false, 'upcoming' => false, 'href' => 'customers.php'],
     ['label' => 'Products & Codes',      'icon' => 'fa-boxes-stacked',    'active' => false, 'upcoming' => false, 'href' => 'products.php'],
     ['label' => 'Purchase Verification', 'icon' => 'fa-receipt',          'active' => false, 'upcoming' => false, 'href' => 'claims.php'],
     ['label' => 'Reward Management',     'icon' => 'fa-gift',             'active' => false, 'upcoming' => false, 'href' => 'rewards.php'],

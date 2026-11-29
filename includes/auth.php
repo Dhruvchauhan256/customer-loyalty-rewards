@@ -204,6 +204,26 @@ function auth_require_role(string $requiredRole, string $loginUrl = '../login.ph
         header('Location: ' . $fallback);
         exit;
     }
+
+    if (function_exists('get_pdo')) {
+        try {
+            $pdo = get_pdo();
+            $stStmt = $pdo->prepare('SELECT status FROM users WHERE id = :id LIMIT 1');
+            $stStmt->execute([':id' => (int) auth_current_user_id()]);
+            $status = $stStmt->fetchColumn();
+            if ($status !== false && (string) $status !== 'active') {
+                auth_logout_user();
+                if (!headers_sent() && session_status() === PHP_SESSION_NONE) {
+                    session_start();
+                }
+                $_SESSION['_flash'][] = ['type' => 'error', 'message' => 'Your account is currently suspended. Please contact factory support.'];
+                header('Location: ' . $loginUrl);
+                exit;
+            }
+        } catch (Throwable $e) {
+            // Fall back to session check if DB is unavailable in isolated unit tests.
+        }
+    }
 }
 
 function auth_require_admin(string $loginUrl = '../login.php'): void
