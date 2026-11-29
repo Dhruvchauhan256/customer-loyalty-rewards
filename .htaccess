@@ -1,0 +1,30 @@
+# VeroBox Rewards - Root Apache Security Rules
+# Keeps public application entry points accessible while blocking direct web access
+# to environment files, docs, SQL scripts, Git metadata, and backup files.
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule (^|/)\.git(/|$) - [F,L]
+</IfModule>
+
+<FilesMatch "^(\.env(\..*)?|\.gitignore|\.htaccess|README\.md|ASSUMPTIONS\.md|ARCHITECTURE\.md|AI_LOG\.md)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<FilesMatch "\.(sql|md|log|bak|tmp|ini)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

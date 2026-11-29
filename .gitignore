@@ -1,0 +1,29 @@
+# Environment & secrets (NEVER commit real credentials or encryption keys)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Application logs & runtime debug outputs
+logs/*.log
+*.log
+
+# Uploaded customer files (keep directory structure & protection rules only)
+uploads/receipts/*
+!uploads/receipts/.gitkeep
+!uploads/receipts/.htaccess
+
+# Dependency / temporary folders
+vendor/
+tmp/
+*.tmp
+*.bak
+
+# OS & IDE metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

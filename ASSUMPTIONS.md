@@ -1,0 +1,78 @@
+# Project Assumptions — VeroBox Rewards
+
+This document records every design, operational, security, and deployment assumption made to fill gaps in the specification for **VeroBox Rewards (Customer Loyalty Rewards System)**, along with alternatives considered and the rationale for each selected approach.
+
+---
+
+## 1. Purchase Proof & Physical Packaging Model
+- **Assumption:** The factory distributes physical products in sealed retail boxes through stores, dealers, and wholesalers rather than selling exclusively through a single integrated online store. To prove purchase, each individual box contains a unique tamper-protected code (e.g., `VBX-7K9M-4P2Q-8C3T`) and optional QR deep-link inside the sealed packaging.
+- **Alternatives Considered:**
+  1. Scanning the external EAN/UPC barcode printed on the outer box.
+  2. Requiring customers to enter a single shared batch number printed on all boxes.
+  3. Integrating directly with point-of-sale (POS) billing APIs across third-party shops.
+- **Why Selected:** External barcodes and batch numbers are identical across thousands of boxes and can be photographed in a store without purchasing. Independent retailers cannot realistically integrate custom POS webhooks for a single factory. Inside-box unique unit tokens give direct, reliable proof of physical box opening.
+
+## 2. Cryptographic Key Handling & Authenticated Encryption (`AES-256-GCM`)
+- **Assumption:** The factory owner may occasionally need to export printable batch CSV sheets or look up a specific support code in an audited admin screen, while database dumps must never expose usable unclaimed box codes. Therefore, each code is stored using both an indexed `HMAC-SHA256` hash (`code_hash`) and an authenticated `AES-256-GCM` ciphertext (`code_encrypted`). All keys (`APP_CODE_HMAC_KEY`, `APP_CODE_ENC_KEY`) live strictly in `.env` (git-ignored) and are never stored in PHP source code.
+- **Alternatives Considered:**
+  1. Storing plaintext box codes in MySQL.
+  2. Storing only an irreversible one-way hash (no export or recovery after batch creation).
+  3. Using unauthenticated `AES-256-CBC` encryption.
+- **Why Selected:** Plaintext leaks all rewards if SQL backups leak. One-way hashes prevent admin support/reprint inspection during live demos. `AES-256-GCM` provides both confidentiality and built-in 128-bit authentication tags to detect tampering or wrong keys immediately.
+
+## 3. Receipt Upload Review Policy (No Auto-Approval)
+- **Assumption:** For standard low-to-mid-value SKUs (`requires_receipt = 0`), a valid sealed inside-box code earns points immediately. For high-value SKUs or flagged accounts (`requires_receipt = 1`), customers must upload an invoice/receipt photo in addition to entering the valid box code—and **uploading a receipt alone does NOT mean the purchase is genuine**.
+- **Alternatives Considered:**
+  1. Auto-crediting points immediately whenever any image file is uploaded.
+  2. Integrating third-party paid OCR/AI invoice verification APIs.
+- **Why Selected:** Auto-crediting on file upload is trivially abused by uploading blank or fake images. Third-party OCR APIs add paid external dependencies unsuitable for local XAMPP grading. Requiring Admin inspection (`pending_review` → Admin `approved` or `rejected`) ensures genuine human verification before points are credited, while locking the box code immediately so no one else can claim it while under review.
+
+## 4. Atomic Transaction-Protected Points Ledger
+- **Assumption:** Customer point balances are treated like financial balances. Every balance mutation must happen inside a MySQL `InnoDB` transaction using `SELECT ... FOR UPDATE` row locks, an immutable `points_ledger` row recording `balance_before` and `balance_after`, and a `UNIQUE` `reference_key` (e.g., `earn_purchase:claim:42`).
+- **Alternatives Considered:**
+  1. Incrementing `users.points_balance = points_balance + X` directly without a ledger table.
+  2. Computing balance solely via `SUM()` without row locking or unique reference keys.
+- **Why Selected:** Updating only a counter leaves zero audit trail if a dispute or bug occurs. Without row locks and unique `reference_key` constraints, double-click submissions or race conditions can credit or spend points twice.
+
+## 5. Two Core System Roles (`customer` and `admin`)
+- **Assumption:** The platform serves one factory organization with two distinct user roles: `customer` (end buyers) and `admin` (factory owner/manager).
+- **Alternatives Considered:**
+  1. Multi-tenant SaaS supporting multiple factories.
+  2. Granular sub-roles (`batch_operator`, `fraud_analyst`, `dispatch_clerk`, `super_admin`).
+- **Why Selected:** Keeps role-based access control (`auth_require_admin()`, `auth_require_customer()`) clear, secure, and straightforward for an MCA student to demonstrate and defend in a viva without diluting core functionality.
+
+## 6. Manual Reward Fulfillment Workflow
+- **Assumption:** Physical merchandise, gift vouchers, and cashback/store-credit rewards are fulfilled offline by the factory team after reviewing redemption requests (`pending` → `approved` → `dispatched` → `completed`, or `rejected` with automatic points and stock refund).
+- **Alternatives Considered:**
+  1. Integrating live payment gateways (Razorpay/Stripe) or courier APIs.
+- **Why Selected:** Avoids paid merchant API accounts and keeps the entire application self-contained and demonstrable inside XAMPP.
+
+## 7. Deterministic Points Economics & Tiers
+- **Assumption:** Each product SKU has a fixed `points_value` (snapshotted onto claims at verification time). Points do not expire automatically, and loyalty tiers (`Bronze`, `Silver`, `Gold`, `Platinum`) are derived from cumulative `lifetime_points`.
+- **Alternatives Considered:**
+  1. Time-limited expiring points with scheduled cron jobs and dynamic tier multipliers.
+- **Why Selected:** Fixed SKU snapshots and non-expiring balances ensure `SUM(points_delta)` in `points_ledger` always reconciles identically with `users.points_balance`, while avoiding OS-dependent cron tasks on local Windows XAMPP.
+
+## 8. Client IP Attribution Under Local XAMPP
+- **Assumption:** Rate limiting and attempt telemetry extract client IP addresses exclusively from `$_SERVER['REMOTE_ADDR']` rather than trusting `X-Forwarded-For` or `Client-IP` HTTP headers.
+- **Alternatives Considered:**
+  1. Reading `HTTP_X_FORWARDED_FOR` unconditionally.
+- **Why Selected:** Unauthenticated clients can spoof `X-Forwarded-For` headers with arbitrary IPs on every request, completely bypassing IP-based brute-force rate limiting. Under XAMPP/direct Apache hosting, `REMOTE_ADDR` cannot be forged by the client.
+
+## 9. In-App Notifications Instead of Live SMTP
+- **Assumption:** Local XAMPP installations do not come configured with a production SMTP relay. Therefore, feedback and status updates are delivered via session flash notifications and real-time status trackers inside the customer and admin dashboards.
+- **Alternatives Considered:**
+  1. Requiring external SMTP/Gmail credentials for email verification and redemption notices.
+- **Why Selected:** Prevents blocked logins or failed redemptions during evaluation if internet/SMTP credentials are unavailable.
+
+## 10. XAMPP Folder Structure & `.htaccess` Access Boundaries
+- **Assumption:** The project is structured to run directly inside an Apache subdirectory (e.g., `htdocs/customer-loyalty-rewards/`) without requiring custom VirtualHost modifications, using `.htaccess` files to block web access to `config/`, `includes/`, `sql/`, `logs/`, `tests/`, `uploads/`, and `.env`.
+- **Alternatives Considered:**
+  1. Placing all internal folders above `htdocs` or requiring custom `httpd-vhosts.conf` edits to point `DocumentRoot` to a `public/` directory.
+- **Why Selected:** Dropping the repository folder into `htdocs` works immediately on any standard XAMPP setup while still keeping internal PHP helpers, SQL scripts, private receipt uploads, and `.env` unreachable over HTTP.
+
+## 11. Frontend Assets via Official CDNs
+- **Assumption:** Bootstrap 5, Font Awesome 6, Chart.js 4, and Google Fonts (`Plus Jakarta Sans`, `Inter`) are loaded via official CDNs.
+- **Alternatives Considered:**
+  1. Installing frontend packages via `npm` / Vite / Webpack or committing large third-party vendor directories into Git.
+- **Why Selected:** Adheres strictly to the no-Node.js / pure Core PHP stack constraint and keeps the Git repository clean and lightweight.
