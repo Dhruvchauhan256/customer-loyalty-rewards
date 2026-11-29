@@ -106,6 +106,7 @@ $flashes     = flash_get_all();
                         <span class="badge rounded-pill text-bg-warning text-dark"><?= e((string) max($unreadCount, $pendingCounts['pending_total'])) ?></span>
                     <?php endif; ?>
                 </a>
+                <a href="reports.php" class="vb-nav-link"><span><i class="fa-solid fa-chart-line me-2"></i>Reports &amp; Analytics</span></a>
             </nav>
             <div class="vb-sidebar-footer">
                 <form method="POST" action="../logout.php" class="m-0">
