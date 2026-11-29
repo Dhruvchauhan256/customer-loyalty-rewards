@@ -3,6 +3,12 @@
 .env.local
 .env.*.local
 !.env.example
+!.env.production.example
+
+# Backups & database dumps
+backups/
+*.sql.gz
+*.dump
 
 # Application logs & runtime debug outputs
 logs/*.log

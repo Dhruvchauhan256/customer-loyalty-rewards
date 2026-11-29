@@ -13,6 +13,10 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPAR
  */
 function auth_is_https(): bool
 {
+    if (env_bool('SESSION_FORCE_SECURE', false)) {
+        return true;
+    }
+
     if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
         return true;
     }
