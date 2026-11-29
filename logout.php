@@ -8,10 +8,7 @@ require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/flash.php';
 
 app_send_security_headers();
-
-if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
-    csrf_require_valid_post();
-}
+csrf_require_valid_post();
 
 auth_logout_user();
 flash_set('info', 'You have been signed out safely.');

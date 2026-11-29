@@ -113,10 +113,15 @@ try {
     t4_assert(!$unauthCust['allowed'] && $unauthCust['http_code'] === 302 && $unauthCust['redirect'] === 'login.php', '10a. Unauthenticated user blocked from customer route');
     t4_assert(!$unauthAdmin['allowed'] && $unauthAdmin['http_code'] === 302 && $unauthAdmin['redirect'] === 'login.php', '10b. Unauthenticated user blocked from admin route');
 
-    // 11. CSRF rejection
+    // 11. CSRF rejection & POST-only logout enforcement
     $validCsrf = csrf_token();
     t4_assert(csrf_verify($validCsrf) === true, '11a. Valid CSRF token passes verification');
     t4_assert(csrf_verify('forged_csrf_token') === false && csrf_verify(null) === false, '11b. Missing or invalid CSRF token rejected');
+    $logoutSource = (string) file_get_contents($root . '/logout.php');
+    t4_assert(
+        str_contains($logoutSource, 'csrf_require_valid_post();') && !str_contains($logoutSource, "=== 'POST'"),
+        '11c. logout.php enforces POST + CSRF unconditionally without GET bypass'
+    );
 
     // 3. Invalid email rejection
     $invalidEmailRes = auth_register_customer($pdo, [
