@@ -153,6 +153,7 @@ function customer_dashboard_get_claims(PDO $pdo, int $customerId): array
                 pc.points_awarded,
                 pc.verification_status,
                 pc.retailer_name,
+                pc.purchase_date,
                 pc.claim_source,
                 pc.review_notes,
                 pc.created_at,

@@ -98,8 +98,8 @@ $formTarget = $editProduct !== null ? 'update_product' : 'create_product';
                 <a href="dashboard.php" class="vb-nav-link"><span><i class="fa-solid fa-chart-pie me-2"></i>Dashboard</span></a>
                 <a href="products.php" class="vb-nav-link active"><span><i class="fa-solid fa-box me-2"></i>Products &amp; SKUs</span></a>
                 <a href="batches.php" class="vb-nav-link"><span><i class="fa-solid fa-qrcode me-2"></i>Batches &amp; Box Codes</span></a>
+                <a href="claims.php" class="vb-nav-link"><span><i class="fa-solid fa-receipt me-2"></i>Purchase Verification</span></a>
                 <span class="vb-nav-link vb-nav-disabled" aria-disabled="true"><span><i class="fa-solid fa-users me-2"></i>Customers</span><span class="vb-upcoming-pill">Soon</span></span>
-                <span class="vb-nav-link vb-nav-disabled" aria-disabled="true"><span><i class="fa-solid fa-receipt me-2"></i>Purchase Verification</span><span class="vb-upcoming-pill">Soon</span></span>
                 <span class="vb-nav-link vb-nav-disabled" aria-disabled="true"><span><i class="fa-solid fa-gift me-2"></i>Reward Management</span><span class="vb-upcoming-pill">Soon</span></span>
             </nav>
             <div class="vb-sidebar-footer">

@@ -207,8 +207,9 @@ function fraud_evaluate_receipt_requirement(bool $productRequiresReceipt, bool $
 }
 
 /**
- * Validate an uploaded receipt image safely using MIME inspection (finfo) and size bounds.
- * Does NOT trust $_FILES['type'] or user-provided filenames.
+ * Validate an uploaded receipt file (JPEG, PNG, or PDF) safely using extension,
+ * MIME inspection (finfo), and header/image integrity checks.
+ * Never trusts $_FILES['type'] or user-provided filenames.
  *
  * @param array<string, mixed> $file Single entry from $_FILES['receipt']
  * @return array{valid:bool,mime:?string,extension:?string,safe_filename:?string,error:?string}
@@ -225,7 +226,7 @@ function fraud_validate_receipt_upload(
     }
 
     if ((int) $file['error'] !== UPLOAD_ERR_OK) {
-        return ['valid' => false, 'mime' => null, 'extension' => null, 'safe_filename' => null, 'error' => 'Receipt upload failed with error code ' . (int) $file['error'] . '.'];
+        return ['valid' => false, 'mime' => null, 'extension' => null, 'safe_filename' => null, 'error' => 'Please upload a valid receipt file (JPEG, PNG, or PDF).'];
     }
 
     $tmpPath = (string) ($file['tmp_name'] ?? '');
@@ -235,6 +236,12 @@ function fraud_validate_receipt_upload(
 
     if ($requireHttpUploadedFile && !is_uploaded_file($tmpPath)) {
         return ['valid' => false, 'mime' => null, 'extension' => null, 'safe_filename' => null, 'error' => 'Untrusted upload source rejected.'];
+    }
+
+    $originalName = (string) ($file['name'] ?? '');
+    $origExt = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+    if ($origExt !== '' && !in_array($origExt, ['jpg', 'jpeg', 'png', 'pdf'], true)) {
+        return ['valid' => false, 'mime' => null, 'extension' => null, 'safe_filename' => null, 'error' => 'Unsupported file extension. Only JPG, PNG, and PDF receipts are allowed.'];
     }
 
     $size = filesize($tmpPath);
@@ -252,9 +259,9 @@ function fraud_validate_receipt_upload(
     $mime = (string) $finfo->file($tmpPath);
 
     $allowedMimes = [
-        'image/jpeg' => 'jpg',
-        'image/png'  => 'png',
-        'image/webp' => 'webp',
+        'image/jpeg'      => 'jpg',
+        'image/png'       => 'png',
+        'application/pdf' => 'pdf',
     ];
 
     if (!array_key_exists($mime, $allowedMimes)) {
@@ -263,17 +270,32 @@ function fraud_validate_receipt_upload(
             'mime' => $mime,
             'extension' => null,
             'safe_filename' => null,
-            'error' => 'Only JPG, PNG, or WebP receipt images are permitted.',
+            'error' => 'Only JPEG, PNG, or PDF receipt files are permitted.',
         ];
     }
 
-    if (@getimagesize($tmpPath) === false) {
+    if ($mime === 'application/pdf') {
+        $handle = @fopen($tmpPath, 'rb');
+        $header = $handle !== false ? (string) fread($handle, 8) : '';
+        if ($handle !== false) {
+            fclose($handle);
+        }
+        if (!str_starts_with($header, '%PDF-')) {
+            return [
+                'valid' => false,
+                'mime' => $mime,
+                'extension' => null,
+                'safe_filename' => null,
+                'error' => 'Uploaded PDF failed header integrity verification.',
+            ];
+        }
+    } elseif (@getimagesize($tmpPath) === false) {
         return [
             'valid' => false,
             'mime' => $mime,
             'extension' => null,
             'safe_filename' => null,
-            'error' => 'Uploaded file failed image integrity verification.',
+            'error' => 'Uploaded image failed integrity verification.',
         ];
     }
 

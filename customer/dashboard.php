@@ -59,7 +59,7 @@ $navItems = [
     ['label' => 'Overview',           'icon' => 'fa-house',           'href' => '#overview',            'active' => true,  'upcoming' => false],
     ['label' => 'My Profile',         'icon' => 'fa-id-card',         'href' => '#profile',             'active' => false, 'upcoming' => false],
     ['label' => 'My Products',        'icon' => 'fa-box-open',        'href' => '#registered-products', 'active' => false, 'upcoming' => false],
-    ['label' => 'Register Box Code',  'icon' => 'fa-qrcode',          'href' => '#',                    'active' => false, 'upcoming' => true],
+    ['label' => 'Register Box Code',  'icon' => 'fa-qrcode',          'href' => 'claim.php',            'active' => false, 'upcoming' => false],
     ['label' => 'My Purchase Claims', 'icon' => 'fa-receipt',         'href' => '#purchase-claims',     'active' => false, 'upcoming' => false],
     ['label' => 'My Rewards',         'icon' => 'fa-gift',            'href' => '#available-rewards',   'active' => false, 'upcoming' => false],
     ['label' => 'Redemption History', 'icon' => 'fa-clock-rotate-left','href' => '#redemption-history', 'active' => false, 'upcoming' => false],
@@ -451,9 +451,12 @@ $navItems = [
 
                 <!-- My Purchase Claims -->
                 <div class="vb-panel-card p-3 p-md-4 mb-4" id="purchase-claims">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                         <h2 class="h6 fw-bold mb-0">My Purchase Claims</h2>
-                        <span class="badge text-bg-light border text-secondary">Latest <?= e((string) count($claims)) ?></span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge text-bg-light border text-secondary">Latest <?= e((string) count($claims)) ?></span>
+                            <a href="claim.php" class="btn vb-btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Submit Box Claim</a>
+                        </div>
                     </div>
 
                     <?php if (count($claims) === 0): ?>
@@ -465,6 +468,7 @@ $navItems = [
                                     <tr>
                                         <th>Claim ID</th>
                                         <th>Product</th>
+                                        <th>Purchase Date</th>
                                         <th>Submitted</th>
                                         <th class="text-end">Points</th>
                                         <th>Verification Status</th>
@@ -487,6 +491,7 @@ $navItems = [
                                                 <div class="fw-semibold"><?= e($claim['product_name'] ?? '') ?></div>
                                                 <div class="text-secondary" style="font-size: 0.75rem;"><?= e($claim['sku'] ?? '') ?></div>
                                             </td>
+                                            <td class="text-secondary"><?= e((string) ($claim['purchase_date'] ?? '—')) ?></td>
                                             <td class="text-secondary"><?= e((string) ($claim['created_at'] ?? '')) ?></td>
                                             <td class="text-end fw-semibold"><?= e((string) ($claim['points_awarded'] ?? 0)) ?></td>
                                             <td><span class="vb-status-pill <?= $pill ?>"><?= e(ucwords(str_replace('_', ' ', $st))) ?></span></td>
