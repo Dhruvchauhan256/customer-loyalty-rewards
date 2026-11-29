@@ -101,18 +101,51 @@ Customer submits Box Code (+ optional Receipt if SKU requires_receipt = 1)
 
 ---
 
-## 4. Planned MySQL Data Model (11 InnoDB Entities — To Be Created in Task 3)
+## 4. Implemented MySQL Data Model (11 InnoDB Entities)
 
-| Entity | Core Purpose | Key Integrity & Security Fields |
-| :--- | :--- | :--- |
-| `users` | Customer & Admin accounts | `email UNIQUE`, `password_hash`, `role`, `points_balance CHECK (>= 0)`, `lifetime_points`, `status` |
-| `products` | Factory boxed SKUs | `sku UNIQUE`, `points_value`, `requires_receipt`, `is_active` |
-| `batches` | Manufacturing print runs | `batch_code UNIQUE`, `product_id` FK, `points_per_code`, `expires_at`, `status` (`active`/`paused`/`recalled`) |
-| `product_codes` | Individual box verification codes | `code_hash CHAR(64) UNIQUE`, `code_encrypted` (AES-256-GCM), `code_last4`, `status`, `claimed_by` FK |
-| `purchase_claims` | Verified & pending claims | `code_id UNIQUE` FK, `user_id` FK, `verification_status` (`approved`/`pending_review`/`rejected`), `receipt_path`, `reviewed_by`, `reviewed_at`, `review_notes` |
-| `claim_attempts` | Rate limiting & telemetry log | `(user_id, created_at)` index, `(ip_address, created_at)` index, `submitted_code_masked`, `outcome` |
-| `fraud_alerts` | Automated security flags | `alert_type`, `severity`, `status` (`open`/`investigating`/`resolved`/`dismissed`), `resolved_by` |
-| `rewards` | Redeemable catalog items | `points_cost CHECK (> 0)`, `stock_quantity CHECK (>= 0)`, `category`, `is_active` |
-| `redemptions` | Reward orders & fulfillment | `redemption_ref UNIQUE`, `user_id` FK, `reward_id` FK, `points_spent`, `status`, `processed_by` |
-| `points_ledger` | Immutable financial-style ledger | `reference_key UNIQUE`, `entry_type`, `balance_before`, `points_delta`, `balance_after`, `created_by` |
-| `audit_logs` | Admin accountability log | `admin_id` FK, `action`, `target_type`, `target_id`, `details`, `ip_address` |
+All tables are defined in [sql/schema.sql](sql/schema.sql) using `InnoDB` and `utf8mb4_unicode_ci`.
+
+### Table Responsibilities & Constraints
+
+| # | Entity | Core Responsibility | Key Constraints, Foreign Keys & Indexes |
+| :- | :--- | :--- | :--- |
+| 1 | `users` | Customer & Admin authentication, tier points, account state | `PK(id)`, `UNIQUE(email)`, `CHECK(points_balance >= 0)`, `CHECK(lifetime_points >= 0)`, `IDX(role, status)`, `IDX(created_at)` |
+| 2 | `products` | Physical boxed factory SKUs & per-box point values | `PK(id)`, `UNIQUE(sku)`, `DECIMAL(10,2) unit_mrp CHECK (>= 0)`, `CHECK(points_value > 0)`, `IDX(category, is_active)` |
+| 3 | `batches` | Manufacturing print runs & batch-wide recall control | `PK(id)`, `UNIQUE(batch_code)`, `FK(product_id) RESTRICT`, `FK(created_by) RESTRICT`, `IDX(product_id, status)`, `IDX(expires_at)` |
+| 4 | `product_codes` | Single-use inside-box unit tokens (`HMAC` + `AES-256-GCM`) | `PK(id)`, `UNIQUE(code_hash)`, `FK(batch_id) RESTRICT`, `FK(claimed_by) SET NULL`, `IDX(batch_id, status)`, `IDX(claimed_by)` |
+| 5 | `purchase_claims` | Purchase proof records & Admin receipt-review workflow | `PK(id)`, `UNIQUE(code_id)`, `FK(code_id/user_id/product_id/batch_id) RESTRICT`, `FK(reviewed_by) SET NULL`, `DECIMAL(10,2) declared_purchase_amount`, `IDX(user_id, created_at)`, `IDX(verification_status, created_at)` |
+| 6 | `claim_attempts` | Every valid/invalid attempt for rate limiting & forensics | `PK(id)`, `FK(user_id) SET NULL`, `IDX(user_id, created_at)`, `IDX(ip_address, created_at)`, `IDX(outcome, created_at)` |
+| 7 | `fraud_alerts` | Automated & manual suspicious-activity moderation queue | `PK(id)`, `FK(user_id/code_id/resolved_by) SET NULL`, `IDX(status, severity)`, `IDX(user_id)`, `IDX(created_at)` |
+| 8 | `rewards` | Redeemable catalog items & stock tracking | `PK(id)`, `DECIMAL(10,2) monetary_value CHECK (>= 0)`, `CHECK(points_cost > 0)`, `CHECK(stock_quantity >= 0)`, `IDX(is_active, points_cost)`, `IDX(category)` |
+| 9 | `redemptions` | Customer reward orders & delivery fulfillment lifecycle | `PK(id)`, `UNIQUE(redemption_ref)`, `FK(user_id/reward_id) RESTRICT`, `FK(processed_by) SET NULL`, `IDX(user_id, created_at)`, `IDX(status, created_at)` |
+| 10 | `points_ledger` | Immutable append-only audit ledger for point changes | `PK(id)`, `UNIQUE(reference_key)`, `FK(user_id/created_by) RESTRICT`, `CHECK(points_delta <> 0)`, `CHECK(balance_after >= 0 AND balance_after = balance_before + points_delta)`, `IDX(user_id, created_at)`, `IDX(reference_type, reference_id)` |
+| 11 | `audit_logs` | Immutable record of sensitive admin actions | `PK(id)`, `FK(admin_id) RESTRICT`, `IDX(admin_id, created_at)`, `IDX(action)`, `IDX(target_type, target_id)` |
+
+### Deletion & Referential Integrity Rules
+- **Financial & Historical Records (`ON DELETE RESTRICT`):** Accounts, products, batches, codes, claims, redemptions, ledger rows, and audit logs cannot be hard-deleted when referenced—preserving complete accounting integrity and auditability. Accounts are deactivated via `status = 'suspended'`, products/rewards via `is_active = 0`, and batches via `status = 'recalled'`.
+- **Optional Attribution References (`ON DELETE SET NULL`):** Reviewer/actor/telemetry references (`claimed_by`, `reviewed_by`, `processed_by`, `resolved_by`, `claim_attempts.user_id`) allow graceful nullification without breaking historical logs.
+
+### Entity Relationship Diagram (Mermaid)
+
+```mermaid
+erDiagram
+    users ||--o{ batches : "creates"
+    products ||--o{ batches : "produced_in"
+    batches ||--o{ product_codes : "contains"
+    users ||--o{ product_codes : "claims"
+    product_codes ||--o| purchase_claims : "redeemed_by"
+    users ||--o{ purchase_claims : "submits"
+    products ||--o{ purchase_claims : "for_product"
+    batches ||--o{ purchase_claims : "from_batch"
+    users ||--o{ purchase_claims : "reviews"
+    users ||--o{ claim_attempts : "attempts"
+    users ||--o{ fraud_alerts : "flagged_in"
+    product_codes ||--o{ fraud_alerts : "referenced_in"
+    users ||--o{ fraud_alerts : "resolves"
+    users ||--o{ redemptions : "places"
+    rewards ||--o{ redemptions : "fulfilled_for"
+    users ||--o{ redemptions : "processes"
+    users ||--o{ points_ledger : "owns_balance"
+    users ||--o{ points_ledger : "authored_by"
+    users ||--o{ audit_logs : "performs"
+```

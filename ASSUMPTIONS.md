@@ -76,3 +76,27 @@ This document records every design, operational, security, and deployment assump
 - **Alternatives Considered:**
   1. Installing frontend packages via `npm` / Vite / Webpack or committing large third-party vendor directories into Git.
 - **Why Selected:** Adheres strictly to the no-Node.js / pure Core PHP stack constraint and keeps the Git repository clean and lightweight.
+
+## 12. MySQL 8.0 & XAMPP MariaDB 10.4 Cross-Compatibility
+- **Assumption:** The schema uses standard `InnoDB`, `utf8mb4_unicode_ci`, `TEXT` for `audit_logs.details` (rather than engine-specific `JSON` column nuances), and avoids stored `DELIMITER //` triggers so `sql/schema.sql` imports cleanly via phpMyAdmin, `mysql` CLI, and PHP PDO on both MySQL 8.0+ and XAMPP's MariaDB 10.4+.
+- **Alternatives Considered:**
+  1. Adding `BEFORE UPDATE` / `BEFORE DELETE` MySQL triggers on `points_ledger` requiring `DELIMITER` syntax and trigger privileges.
+- **Why Selected:** `ON DELETE RESTRICT` foreign keys, application-layer immutability (no update/delete endpoints for ledger rows), and table-level `CHECK` constraints enforce integrity reliably across both MySQL 8 and XAMPP MariaDB without import privilege failures.
+
+## 13. Soft Deactivation Over Hard Deletion (`ON DELETE RESTRICT`)
+- **Assumption:** Core transactional entities (`users`, `products`, `batches`, `product_codes`, `purchase_claims`, `rewards`, `redemptions`, `points_ledger`, `audit_logs`) use `ON DELETE RESTRICT` rather than cascading deletes.
+- **Alternatives Considered:**
+  1. Using `ON DELETE CASCADE` on user or product foreign keys.
+- **Why Selected:** Cascading deletes could erase financial ledger records, redeemed voucher histories, or fraud evidence if a record were removed. Instead, users are suspended (`status = 'suspended'`), products/rewards deactivated (`is_active = 0`), and batches recalled (`status = 'recalled'`).
+
+## 14. Currency-Agnostic Monetary Precision (`DECIMAL(10,2)`)
+- **Assumption:** Product retail MRPs (`products.unit_mrp`), reward values (`rewards.monetary_value`), and declared receipt amounts (`purchase_claims.declared_purchase_amount`) use `DECIMAL(10,2)` (seeded using INR-scale sample prices) while points are strictly signed/unsigned integers.
+- **Alternatives Considered:**
+  1. Storing prices as `FLOAT`/`DOUBLE` or omitting monetary reference values.
+- **Why Selected:** Fixed-point `DECIMAL(10,2)` prevents binary floating-point rounding drift and allows the owner dashboard to evaluate reward cost versus product value accurately.
+
+## 15. Non-Usable Development-Only Seed Data
+- **Assumption:** `sql/seed.sql` seeds realistic development users (with real `password_hash()` bcrypt digests), 6 boxed products, 5 batches, historical claimed/voided `product_codes`, `purchase_claims` (including one `pending_review` receipt claim with zero credited points), rewards, redemptions, balanced `points_ledger` rows, telemetry, fraud alerts, and audit logs—without exposing usable raw production claim codes.
+- **Alternatives Considered:**
+  1. Hardcoding raw unclaimed plaintext codes in `seed.sql` or inventing dummy hashes.
+- **Why Selected:** Prevents leaking static production-like reward tokens in a public GitHub repository; live unclaimed box codes will be generated cleanly using the user's own `.env` keys in Task 5.
