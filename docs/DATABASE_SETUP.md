@@ -93,3 +93,15 @@ You can also run the automated database compatibility verification script once y
 ```powershell
 C:\xampp\php\php.exe tests\task3_database_test.php
 ```
+
+---
+
+## 6. Authentication Setup & Testing (Task 4)
+1. Ensure Apache and MySQL are running in **XAMPP Control Panel** and `.env` is configured.
+2. Open `http://localhost/customer-loyalty-rewards/login.php` or `register.php`.
+3. Test Customer Registration at `register.php` (role is always assigned `customer` server-side).
+4. Test Admin Login at `login.php` using the seeded dev account `admin@verobox-dev.local` / `AdminDev!2026` (redirects to `admin/dashboard.php`).
+5. Run the automated authentication & RBAC CLI suite against a test database:
+   ```powershell
+   C:\xampp\php\php.exe tests\task4_auth_test.php
+   ```

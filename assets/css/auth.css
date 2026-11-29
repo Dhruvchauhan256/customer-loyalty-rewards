@@ -1,0 +1,184 @@
+/* ==========================================================================
+   VeroBox Rewards - SaaS Authentication & Brand Stylesheet
+   Palette: Royal Indigo (#4F46E5), Vivid Violet (#7C3AED),
+            Cyan (#06B6D4), Emerald (#10B981), Soft Slate (#F8FAFC)
+   ========================================================================== */
+
+:root {
+    --vb-indigo: #4F46E5;
+    --vb-violet: #7C3AED;
+    --vb-cyan: #06B6D4;
+    --vb-emerald: #10B981;
+    --vb-slate-900: #0F172A;
+    --vb-slate-600: #475569;
+    --vb-slate-400: #94A3B8;
+    --vb-bg: #F8FAFC;
+    --vb-border: #E2E8F0;
+}
+
+body.vb-auth-body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: radial-gradient(circle at 12% 18%, rgba(79, 70, 229, 0.08), transparent 40%),
+                radial-gradient(circle at 88% 82%, rgba(6, 182, 212, 0.09), transparent 42%),
+                var(--vb-bg);
+    color: var(--vb-slate-900);
+    min-height: 100vh;
+}
+
+h1, h2, h3, h4, .vb-brand-font {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    letter-spacing: -0.02em;
+}
+
+.vb-brand-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--vb-indigo), var(--vb-violet));
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    box-shadow: 0 10px 22px -6px rgba(79, 70, 229, 0.45);
+}
+
+.vb-auth-shell {
+    max-width: 1060px;
+    margin: 0 auto;
+    animation: vbFadeUp 0.45s ease-out both;
+}
+
+.vb-auth-card {
+    background: #FFFFFF;
+    border: 1px solid var(--vb-border);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 24px 48px -18px rgba(15, 23, 42, 0.12);
+}
+
+.vb-auth-aside {
+    background: linear-gradient(145deg, #312E81 0%, var(--vb-indigo) 45%, var(--vb-violet) 100%);
+    color: #FFFFFF;
+    position: relative;
+    overflow: hidden;
+}
+
+.vb-auth-aside::after {
+    content: "";
+    position: absolute;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(6, 182, 212, 0.35), transparent 70%);
+    bottom: -80px;
+    right: -70px;
+    pointer-events: none;
+}
+
+.vb-pill-accent {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: rgba(6, 182, 212, 0.18);
+    border: 1px solid rgba(6, 182, 212, 0.38);
+    color: #CFFAFE;
+}
+
+.vb-feature-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.vb-feature-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: rgba(16, 185, 129, 0.22);
+    color: #6EE7B7;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.vb-form-control {
+    border-radius: 10px;
+    border: 1px solid #CBD5E1;
+    padding: 0.68rem 0.9rem;
+    font-size: 0.95rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.vb-form-control:focus {
+    border-color: var(--vb-indigo);
+    box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
+}
+
+.vb-btn-primary {
+    background: linear-gradient(135deg, var(--vb-indigo), var(--vb-violet));
+    border: none;
+    border-radius: 10px;
+    padding: 0.75rem 1.2rem;
+    font-weight: 600;
+    color: #FFFFFF;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.vb-btn-primary:hover {
+    color: #FFFFFF;
+    transform: translateY(-1px);
+    box-shadow: 0 12px 24px -8px rgba(79, 70, 229, 0.5);
+}
+
+.vb-btn-primary:active {
+    transform: translateY(0);
+}
+
+.vb-btn-outline {
+    border: 1px solid var(--vb-border);
+    border-radius: 10px;
+    padding: 0.65rem 1.1rem;
+    font-weight: 600;
+    color: var(--vb-slate-900);
+    background: #FFFFFF;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.vb-btn-outline:hover {
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+}
+
+.vb-password-meter {
+    height: 6px;
+    border-radius: 999px;
+    background: #E2E8F0;
+    overflow: hidden;
+}
+
+.vb-password-meter-bar {
+    height: 100%;
+    width: 0%;
+    transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+@keyframes vbFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
