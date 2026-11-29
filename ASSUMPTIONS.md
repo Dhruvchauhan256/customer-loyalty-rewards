@@ -100,3 +100,9 @@ This document records every design, operational, security, and deployment assump
 - **Alternatives Considered:**
   1. Hardcoding raw unclaimed plaintext codes in `seed.sql` or inventing dummy hashes.
 - **Why Selected:** Prevents leaking static production-like reward tokens in a public GitHub repository; live unclaimed box codes will be generated cleanly using the user's own `.env` keys in Task 5.
+
+## 16. Rejected Claims Permanently Consume Box Codes
+- **Assumption:** When a customer submits a valid box code, `product_codes.status` transitions to `claimed` and `purchase_claims.code_id` enforces a `UNIQUE` 1-to-1 link. If an administrator later rejects the claim (e.g., forged or invalid receipt), the box code remains `claimed` and is **not** automatically released back to `unclaimed`.
+- **Alternatives Considered:**
+  1. Automatically resetting `product_codes.status = 'unclaimed'` and deleting the rejected `purchase_claims` row so the customer can resubmit.
+- **Why Selected:** Releasing a rejected code back to `unclaimed` would allow fraudulent actors to repeatedly retry forged receipts across accounts until an approval slips through, and would erase 1-to-1 forensic auditability between the physical box code and the rejected claim. Any future appeal/re-submission for legitimate blurry receipts must go through an explicit, audited admin re-open workflow rather than automatic code release.

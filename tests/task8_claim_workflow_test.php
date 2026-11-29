@@ -280,6 +280,24 @@ try {
     $c2AfterRej = claim_get_for_admin($pdo, (int) $c2Res['claim_id']);
     t8_assert($c2AfterRej['review_notes'] === 'Blurry invoice date', '29. Rejection reason stored in review_notes');
 
+    // Task 8.1 Lifecycle Verification: rejected claim keeps code consumed, cannot be approved afterward, cannot be resubmitted, and creates 0 ledger rows
+    $c2CodeStatus = $pdo->query('SELECT status FROM product_codes WHERE id = ' . (int) $c2AfterRej['code_id'])->fetchColumn();
+    t8_assert($c2CodeStatus === 'claimed', '8.1a. Rejected claim leaves product_codes.status as claimed (no automatic release)');
+
+    $resubmitRejectedCode = claim_submit_purchase($pdo, 3, [
+        'box_code'      => $code2,
+        'purchase_date' => '2026-11-29',
+        'retailer_name' => 'City Hardware',
+    ], $makeFileEntry($pdfFile, 'retry.pdf', 'application/pdf'), false, $tmpUploadDir);
+    t8_assert(!$resubmitRejectedCode['success'], '8.1b. Resubmitting a rejected claim box code is blocked');
+
+    $approveRejected = claim_process_admin_decision($pdo, 1, (int) $c2Res['claim_id'], 'approved', 'Override attempt');
+    t8_assert(!$approveRejected['success'], '8.1c. Rejected claim cannot be approved afterward');
+
+    $rohanPtsAfterRej = (int) $pdo->query('SELECT points_balance FROM users WHERE id = 3')->fetchColumn();
+    $ledgerAfterDecisionsCnt = (int) $pdo->query('SELECT COUNT(*) FROM points_ledger')->fetchColumn();
+    t8_assert($rohanPtsAfterRej === 100 && $ledgerAfterDecisionsCnt === $ledgerBeforeCnt, '8.1d. Neither approval nor rejection mutates users.points_balance or points_ledger');
+
     $auditDecisionCnt = (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE action IN ('approve_claim','reject_claim')")->fetchColumn();
     t8_assert($auditDecisionCnt === 2, '30. Admin decisions recorded in audit_logs');
 
