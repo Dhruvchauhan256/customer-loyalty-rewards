@@ -531,6 +531,18 @@ function support_admin_reply_and_update(
         $oldStatus     = (string) $ticket['status'];
         $statusChanged = ($oldStatus !== $newStatus);
 
+        $allowedTransitions = [
+            'Open'        => ['Open', 'In Progress', 'Resolved', 'Closed'],
+            'In Progress' => ['In Progress', 'Resolved', 'Closed'],
+            'Resolved'    => ['Resolved', 'Closed'],
+            'Closed'      => [],
+        ];
+
+        if (!isset($allowedTransitions[$oldStatus]) || !in_array($newStatus, $allowedTransitions[$oldStatus], true)) {
+            $pdo->rollBack();
+            return ['success' => false, 'error' => sprintf('Invalid status transition from %s to %s.', $oldStatus, $newStatus)];
+        }
+
         if ($cleanReply === '' && !$statusChanged) {
             $pdo->rollBack();
             return ['success' => false, 'error' => 'Please provide a response message or select a different status.'];

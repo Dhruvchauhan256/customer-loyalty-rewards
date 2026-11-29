@@ -156,6 +156,9 @@ try {
     $admReply = support_admin_reply_and_update($pdo, 1, $tid1, 'We are reviewing your invoice now and will update today.', 'In Progress');
     t15_assert($admReply['success'], 'Admin responds and transitions ticket to In Progress');
 
+    $backwardBlocked = support_admin_reply_and_update($pdo, 1, $tid1, '', 'Open');
+    t15_assert(!$backwardBlocked['success'], 'Out-of-order transition In Progress -> Open rejected');
+
     $ananyaView = support_get_ticket_for_customer($pdo, 2, $tid1);
     t15_assert(
         $ananyaView !== null
@@ -187,6 +190,16 @@ try {
 
     $closedReplyBlocked = support_add_customer_reply($pdo, 2, $tid1, 'Another reply after close');
     t15_assert(!$closedReplyBlocked['success'], 'Closed ticket blocks further customer replies');
+
+    $closedReopenBlocked = support_admin_reply_and_update($pdo, 1, $tid1, 'Reopening closed ticket', 'Open');
+    t15_assert(!$closedReopenBlocked['success'], 'Closed ticket blocks admin reopening or further replies');
+
+    // Concurrent/burst ticket number uniqueness (25 generated numbers)
+    $generatedNums = [];
+    for ($i = 0; $i < 25; $i++) {
+        $generatedNums[] = support_generate_ticket_number();
+    }
+    t15_assert(count(array_unique($generatedNums)) === 25, '25 burst-generated ticket numbers are 100% unique');
 
     // 7. Admin search, filters, and pagination
     $admSearch = support_list_admin_tickets($pdo, (string) $t1['ticket_number'], 'Closed', 'High', 'Purchase Claim', 1, 1);
