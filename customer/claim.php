@@ -103,6 +103,7 @@ $flashes = flash_get_all();
                         <span class="badge rounded-pill text-bg-warning text-dark"><?= e((string) $unreadNotifCount) ?></span>
                     <?php endif; ?>
                 </a>
+                <a href="support.php" class="vb-nav-link"><span><i class="fa-solid fa-circle-question me-2"></i>Help &amp; Support</span></a>
             </nav>
             <div class="vb-sidebar-footer">
                 <form method="POST" action="../logout.php" class="m-0">

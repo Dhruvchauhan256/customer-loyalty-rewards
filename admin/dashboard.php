@@ -63,6 +63,7 @@ $navItems = [
     ['label' => 'Reward Management',     'icon' => 'fa-gift',             'active' => false, 'upcoming' => false, 'href' => 'rewards.php'],
     ['label' => 'Notifications',         'icon' => 'fa-bell',             'active' => false, 'upcoming' => false, 'href' => 'notifications.php', 'badge' => max($adminUnreadNotifCount, $adminPendingCounts['pending_total'])],
     ['label' => 'Reports & Analytics',   'icon' => 'fa-chart-line',       'active' => false, 'upcoming' => false, 'href' => 'reports.php'],
+    ['label' => 'Support Desk',          'icon' => 'fa-headset',          'active' => false, 'upcoming' => false, 'href' => 'support.php'],
     ['label' => 'Settings',              'icon' => 'fa-sliders',          'active' => false, 'upcoming' => true,  'href' => '#'],
 ];
 ?>

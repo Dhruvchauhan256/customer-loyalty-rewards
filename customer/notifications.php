@@ -77,6 +77,8 @@ function customer_notification_meta(string $type): array
         'redemption_rejected'   => ['icon' => 'fa-ban',            'badgeClass' => 'text-bg-danger',  'label' => 'Redemption Rejected'],
         'redemption_dispatched' => ['icon' => 'fa-truck-fast',     'badgeClass' => 'text-bg-info',    'label' => 'Reward Dispatched'],
         'redemption_completed'  => ['icon' => 'fa-trophy',         'badgeClass' => 'text-bg-success', 'label' => 'Reward Completed'],
+        'support_reply'         => ['icon' => 'fa-headset',        'badgeClass' => 'text-bg-primary', 'label' => 'Support Reply'],
+        'support_status'        => ['icon' => 'fa-ticket',         'badgeClass' => 'text-bg-info',    'label' => 'Ticket Update'],
         default                 => ['icon' => 'fa-bell',           'badgeClass' => 'text-bg-secondary', 'label' => 'Update'],
     };
 }
@@ -121,6 +123,7 @@ function customer_notification_meta(string $type): array
                         <span class="badge rounded-pill text-bg-warning text-dark"><?= e((string) $unreadCount) ?></span>
                     <?php endif; ?>
                 </a>
+                <a href="support.php" class="vb-nav-link"><span><i class="fa-solid fa-circle-question me-2"></i>Help &amp; Support</span></a>
             </nav>
             <div class="vb-sidebar-footer">
                 <form method="POST" action="../logout.php" class="m-0">
@@ -200,7 +203,7 @@ function customer_notification_meta(string $type): array
                                 <?php
                                 $isRead = (int) $n['is_read'] === 1;
                                 $meta   = customer_notification_meta((string) $n['notification_type']);
-                                $safeLink = is_string($n['link_url']) && preg_match('/^[a-z0-9_]+\.php(#[a-z0-9_-]+)?$/i', $n['link_url']) ? $n['link_url'] : null;
+                                $safeLink = is_string($n['link_url']) && preg_match('/^[a-z0-9_]+\.php(\?id=\d+)?(#[a-z0-9_-]+)?$/i', $n['link_url']) ? $n['link_url'] : null;
                                 ?>
                                 <div class="list-group-item px-3 py-3 <?= $isRead ? 'bg-white' : 'bg-primary-subtle bg-opacity-25 border-start border-4 border-primary' ?>">
                                     <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">

@@ -69,7 +69,7 @@ $navItems = [
     ['label' => 'My Rewards',         'icon' => 'fa-gift',            'href' => 'rewards.php',          'active' => false, 'upcoming' => false],
     ['label' => 'Redemption History', 'icon' => 'fa-clock-rotate-left','href' => 'rewards.php#history', 'active' => false, 'upcoming' => false],
     ['label' => 'Notifications',      'icon' => 'fa-bell',            'href' => 'notifications.php',    'active' => false, 'upcoming' => false, 'badge' => $unreadNotifCount],
-    ['label' => 'Help & Support',     'icon' => 'fa-circle-question', 'href' => '#',                    'active' => false, 'upcoming' => true],
+    ['label' => 'Help & Support',     'icon' => 'fa-circle-question', 'href' => 'support.php',          'active' => false, 'upcoming' => false],
 ];
 ?>
 <!DOCTYPE html>

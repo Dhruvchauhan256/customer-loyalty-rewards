@@ -106,6 +106,7 @@ $flashes = flash_get_all();
                 <a href="customers.php" class="vb-nav-link active"><span><i class="fa-solid fa-users me-2"></i>Customers</span></a>
                 <a href="notifications.php" class="vb-nav-link"><span><i class="fa-solid fa-bell me-2"></i>Notifications</span></a>
                 <a href="reports.php" class="vb-nav-link"><span><i class="fa-solid fa-chart-line me-2"></i>Reports &amp; Analytics</span></a>
+                <a href="support.php" class="vb-nav-link"><span><i class="fa-solid fa-headset me-2"></i>Support Desk</span></a>
             </nav>
             <div class="vb-sidebar-footer">
                 <form method="POST" action="../logout.php" class="m-0">

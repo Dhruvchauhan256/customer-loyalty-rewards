@@ -107,6 +107,7 @@ $flashes     = flash_get_all();
                     <?php endif; ?>
                 </a>
                 <a href="reports.php" class="vb-nav-link"><span><i class="fa-solid fa-chart-line me-2"></i>Reports &amp; Analytics</span></a>
+                <a href="support.php" class="vb-nav-link"><span><i class="fa-solid fa-headset me-2"></i>Support Desk</span></a>
             </nav>
             <div class="vb-sidebar-footer">
                 <form method="POST" action="../logout.php" class="m-0">
@@ -199,7 +200,7 @@ $flashes     = flash_get_all();
                                 <?php
                                 $isRead   = (int) $n['is_read'] === 1;
                                 $isClaim  = (string) $n['notification_type'] === 'admin_pending_claim';
-                                $safeLink = is_string($n['link_url']) && preg_match('/^[a-z0-9_]+\.php(#[a-z0-9_-]+)?$/i', $n['link_url']) ? $n['link_url'] : null;
+                                $safeLink = is_string($n['link_url']) && preg_match('/^[a-z0-9_]+\.php(\?id=\d+)?(#[a-z0-9_-]+)?$/i', $n['link_url']) ? $n['link_url'] : null;
                                 ?>
                                 <div class="list-group-item px-3 py-3 <?= $isRead ? 'bg-white' : 'bg-warning-subtle bg-opacity-25 border-start border-4 border-warning' ?>">
                                     <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
