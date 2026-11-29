@@ -87,8 +87,8 @@ $flashes = flash_get_all();
                 <a href="dashboard.php#registered-products" class="vb-nav-link"><span><i class="fa-solid fa-box-open me-2"></i>My Products</span></a>
                 <a href="claim.php" class="vb-nav-link active"><span><i class="fa-solid fa-qrcode me-2"></i>Register Box Code</span></a>
                 <a href="dashboard.php#purchase-claims" class="vb-nav-link"><span><i class="fa-solid fa-receipt me-2"></i>My Purchase Claims</span></a>
-                <a href="dashboard.php#available-rewards" class="vb-nav-link"><span><i class="fa-solid fa-gift me-2"></i>My Rewards</span></a>
-                <a href="dashboard.php#redemption-history" class="vb-nav-link"><span><i class="fa-solid fa-clock-rotate-left me-2"></i>Redemption History</span></a>
+                <a href="rewards.php" class="vb-nav-link"><span><i class="fa-solid fa-gift me-2"></i>My Rewards</span></a>
+                <a href="rewards.php#history" class="vb-nav-link"><span><i class="fa-solid fa-clock-rotate-left me-2"></i>Redemption History</span></a>
             </nav>
             <div class="vb-sidebar-footer">
                 <form method="POST" action="../logout.php" class="m-0">

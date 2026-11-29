@@ -63,8 +63,8 @@ $navItems = [
     ['label' => 'My Products',        'icon' => 'fa-box-open',        'href' => '#registered-products', 'active' => false, 'upcoming' => false],
     ['label' => 'Register Box Code',  'icon' => 'fa-qrcode',          'href' => 'claim.php',            'active' => false, 'upcoming' => false],
     ['label' => 'My Purchase Claims', 'icon' => 'fa-receipt',         'href' => '#purchase-claims',     'active' => false, 'upcoming' => false],
-    ['label' => 'My Rewards',         'icon' => 'fa-gift',            'href' => '#available-rewards',   'active' => false, 'upcoming' => false],
-    ['label' => 'Redemption History', 'icon' => 'fa-clock-rotate-left','href' => '#redemption-history', 'active' => false, 'upcoming' => false],
+    ['label' => 'My Rewards',         'icon' => 'fa-gift',            'href' => 'rewards.php',          'active' => false, 'upcoming' => false],
+    ['label' => 'Redemption History', 'icon' => 'fa-clock-rotate-left','href' => 'rewards.php#history', 'active' => false, 'upcoming' => false],
     ['label' => 'Help & Support',     'icon' => 'fa-circle-question', 'href' => '#',                    'active' => false, 'upcoming' => true],
 ];
 ?>

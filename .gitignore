@@ -8,10 +8,12 @@
 logs/*.log
 *.log
 
-# Uploaded customer files (keep directory structure & protection rules only)
+# Uploaded customer/admin files (keep directory structure & protection rules only)
 uploads/receipts/*
 !uploads/receipts/.gitkeep
 !uploads/receipts/.htaccess
+uploads/rewards/*
+!uploads/rewards/.gitkeep
 
 # Dependency / temporary folders
 vendor/

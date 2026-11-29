@@ -106,3 +106,10 @@ This document records every design, operational, security, and deployment assump
 - **Alternatives Considered:**
   1. Automatically resetting `product_codes.status = 'unclaimed'` and deleting the rejected `purchase_claims` row so the customer can resubmit.
 - **Why Selected:** Releasing a rejected code back to `unclaimed` would allow fraudulent actors to repeatedly retry forged receipts across accounts until an approval slips through, and would erase 1-to-1 forensic auditability between the physical box code and the rejected claim. Any future appeal/re-submission for legitimate blurry receipts must go through an explicit, audited admin re-open workflow rather than automatic code release.
+
+## 17. Reward Stock Reservation & Approval-Time Points Deduction
+- **Assumption:** When a customer submits a reward redemption request, `rewards.stock_quantity` is reserved immediately (`stock_quantity - quantity`) and `(users.points_balance - pending_reserved_points) >= total_cost` is enforced so concurrent requests cannot oversell stock or over-commit points. Actual points deduction (`users.points_balance` & `points_ledger`) occurs **only when an Administrator approves** the pending redemption; if rejected, reserved stock is atomically restored without any ledger mutation.
+- **Alternatives Considered:**
+  1. Deducting points immediately on submission and issuing a `refund_redemption` entry on rejection.
+  2. Reserving stock only at admin approval time.
+- **Why Selected:** Matches the requirement to deduct points only upon successful approval while still preventing race-condition overselling of limited reward stock. (`seed.sql` historical `RDM-2026-0001..0003` rows remain preserved as-is.)

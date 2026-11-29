@@ -53,7 +53,7 @@ $navItems = [
     ['label' => 'Customers',             'icon' => 'fa-users',            'active' => false, 'upcoming' => true,  'href' => '#'],
     ['label' => 'Products & Codes',      'icon' => 'fa-boxes-stacked',    'active' => false, 'upcoming' => false, 'href' => 'products.php'],
     ['label' => 'Purchase Verification', 'icon' => 'fa-receipt',          'active' => false, 'upcoming' => false, 'href' => 'claims.php'],
-    ['label' => 'Reward Management',     'icon' => 'fa-gift',             'active' => false, 'upcoming' => true,  'href' => '#'],
+    ['label' => 'Reward Management',     'icon' => 'fa-gift',             'active' => false, 'upcoming' => false, 'href' => 'rewards.php'],
     ['label' => 'Reports & Analytics',   'icon' => 'fa-chart-line',       'active' => false, 'upcoming' => true,  'href' => '#'],
     ['label' => 'Settings',              'icon' => 'fa-sliders',          'active' => false, 'upcoming' => true,  'href' => '#'],
 ];
