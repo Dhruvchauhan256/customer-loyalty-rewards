@@ -125,6 +125,18 @@ VALUES
     (8, 3, 'refund_redemption',  150, 100, 250, 'redemption', '2', 'refund_redemption:redemption:2', 'Refunded points for rejected redemption RDM-2026-0002', 1, '2026-11-10 11:30:00'),
     (9, 3, 'redeem_reward',     -150, 250, 100, 'redemption', '3', 'redeem_reward:redemption:3', 'Redeemed VeroBox Heavy-Duty Contractor Gloves (RDM-2026-0003)', 3, '2026-11-27 14:25:00');
 
+-- Sync seeded approved claims 1..5 with their existing points_ledger credits
+UPDATE `purchase_claims` pc
+INNER JOIN `points_ledger` pl
+    ON pl.`reference_type` = 'claim'
+   AND pl.`entry_type` = 'earn_purchase'
+   AND pl.`reference_id` = (CAST(pc.`id` AS CHAR) COLLATE utf8mb4_unicode_ci)
+SET pc.`points_credited`    = pl.`points_delta`,
+    pc.`points_status`      = 'credited',
+    pc.`points_credited_at` = pl.`created_at`,
+    pc.`points_ledger_id`   = pl.`id`
+WHERE pc.`verification_status` = 'approved';
+
 -- -----------------------------------------------------------------------------
 -- 9. Claim Attempts (Sample telemetry: successes + brute-force + collision)
 -- -----------------------------------------------------------------------------

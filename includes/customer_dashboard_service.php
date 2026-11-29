@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'ledger_helper.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'points_service.php';
 
 /**
  * Fetch safe, read-only profile fields for the authenticated customer.
@@ -266,4 +267,14 @@ function customer_dashboard_get_recent_activity(PDO $pdo, int $customerId): arra
     usort($events, static fn(array $a, array $b): int => strcmp($b['timestamp'], $a['timestamp']));
 
     return array_slice($events, 0, 8);
+}
+
+/**
+ * Fetch real points transaction history scoped strictly to $customerId.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function customer_dashboard_get_transactions(PDO $pdo, int $customerId, int $limit = 15): array
+{
+    return points_get_customer_transactions($pdo, $customerId, $limit);
 }

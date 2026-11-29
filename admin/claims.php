@@ -23,16 +23,32 @@ try {
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
         csrf_require_valid_post();
 
-        $claimId  = (int) ($_POST['claim_id'] ?? 0);
+        $action  = (string) ($_POST['action'] ?? 'decision');
+        $claimId = (int) ($_POST['claim_id'] ?? 0);
+
+        if ($action === 'retry_credit_points') {
+            $awardRes = points_award_for_approved_claim($pdo, $adminId, $claimId);
+            if ($awardRes['success']) {
+                flash_set(
+                    'success',
+                    sprintf('Credited %d loyalty points for Claim #%d (Ref: %s).', $awardRes['points_credited'], $claimId, (string) $awardRes['reference_key'])
+                );
+            } else {
+                flash_set('error', $awardRes['error'] ?? 'Could not process points credit.');
+            }
+            header('Location: claims.php?review_id=' . $claimId);
+            exit;
+        }
+
         $decision = (string) ($_POST['decision'] ?? '');
         $notes    = (string) ($_POST['review_notes'] ?? '');
 
         $res = claim_process_admin_decision($pdo, $adminId, $claimId, $decision, $notes);
         if ($res['success']) {
-            flash_set(
-                'success',
-                sprintf('Claim #%d marked as %s.', $claimId, $decision === 'approved' ? 'Approved' : 'Rejected')
-            );
+            $msg = $decision === 'approved'
+                ? sprintf('Claim #%d approved and %d loyalty points credited (Ref: %s).', $claimId, $res['points_credited'], (string) $res['ledger_reference'])
+                : sprintf('Claim #%d marked as Rejected.', $claimId);
+            flash_set('success', $msg);
             header('Location: claims.php' . ($statusFilter !== null ? '?status=' . urlencode($statusFilter) : ''));
             exit;
         }
@@ -210,6 +226,23 @@ $flashes = flash_get_all();
 
                                     <dt class="col-5 text-secondary">Status</dt>
                                     <dd class="col-7 mb-1 fw-semibold"><?= e(ucwords(str_replace('_', ' ', (string) $reviewClaim['verification_status']))) ?></dd>
+
+                                    <dt class="col-5 text-secondary">Expected Points</dt>
+                                    <dd class="col-7 mb-1 fw-semibold"><?= e((string) ($reviewClaim['points_awarded'] ?? 0)) ?> pts</dd>
+
+                                    <dt class="col-5 text-secondary">Credited Points</dt>
+                                    <dd class="col-7 mb-1 fw-semibold text-success"><?= e((string) ($reviewClaim['points_credited'] ?? 0)) ?> pts</dd>
+
+                                    <dt class="col-5 text-secondary">Points Status</dt>
+                                    <dd class="col-7 mb-1"><?= e(ucwords(str_replace('_', ' ', (string) ($reviewClaim['points_status'] ?? 'unprocessed')))) ?></dd>
+
+                                    <?php if (!empty($reviewClaim['ledger_reference_key'])): ?>
+                                        <dt class="col-5 text-secondary">Ledger Ref</dt>
+                                        <dd class="col-7 mb-1"><code><?= e($reviewClaim['ledger_reference_key']) ?></code></dd>
+
+                                        <dt class="col-5 text-secondary">Credited At</dt>
+                                        <dd class="col-7 mb-1"><?= e((string) ($reviewClaim['points_credited_at'] ?? '—')) ?></dd>
+                                    <?php endif; ?>
                                 </dl>
 
                                 <?php if (!empty($reviewClaim['receipt_path'])): ?>
@@ -250,13 +283,23 @@ $flashes = flash_get_all();
                                         </button>
                                     </form>
                                 <?php else: ?>
-                                    <div class="alert alert-secondary small mb-0">
+                                    <div class="alert alert-secondary small mb-2">
                                         Reviewed by <strong><?= e($reviewClaim['reviewer_name'] ?? 'System') ?></strong>
                                         on <?= e((string) ($reviewClaim['reviewed_at'] ?? $reviewClaim['updated_at'])) ?>.
                                         <?php if (!empty($reviewClaim['review_notes'])): ?>
                                             <div class="mt-1">Remarks: <?= e($reviewClaim['review_notes']) ?></div>
                                         <?php endif; ?>
                                     </div>
+                                    <?php if ((string) $reviewClaim['verification_status'] === 'approved' && (string) ($reviewClaim['points_status'] ?? '') === 'unprocessed'): ?>
+                                        <form method="POST" action="claims.php" onsubmit="return confirm('Process pending loyalty points credit for this approved claim?');">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="action" value="retry_credit_points">
+                                            <input type="hidden" name="claim_id" value="<?= e((string) $reviewClaim['id']) ?>">
+                                            <button type="submit" class="btn btn-primary btn-sm w-100">
+                                                <i class="fa-solid fa-coins me-1"></i>Process Points Credit
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </div>
                         </div>

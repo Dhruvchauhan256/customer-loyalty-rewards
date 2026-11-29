@@ -17,6 +17,7 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPAR
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'code_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'fraud_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'admin_catalog_service.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'points_service.php';
 
 /**
  * Validate customer claim form inputs (excluding file upload).
@@ -246,6 +247,10 @@ function claim_list_for_admin(PDO $pdo, ?string $statusFilter = null): array
                    pc.user_id,
                    pc.product_id,
                    pc.points_awarded,
+                   pc.points_credited,
+                   pc.points_status,
+                   pc.points_credited_at,
+                   pc.points_ledger_id,
                    pc.verification_status,
                    pc.retailer_name,
                    pc.purchase_date,
@@ -261,13 +266,15 @@ function claim_list_for_admin(PDO $pdo, ?string $statusFilter = null): array
                    p.sku,
                    b.batch_code,
                    pcode.code_last4,
-                   rev.full_name AS reviewer_name
+                   rev.full_name AS reviewer_name,
+                   pl.reference_key AS ledger_reference_key
             FROM purchase_claims pc
             INNER JOIN users u ON u.id = pc.user_id
             INNER JOIN products p ON p.id = pc.product_id
             INNER JOIN batches b ON b.id = pc.batch_id
             INNER JOIN product_codes pcode ON pcode.id = pc.code_id
-            LEFT JOIN users rev ON rev.id = pc.reviewed_by";
+            LEFT JOIN users rev ON rev.id = pc.reviewed_by
+            LEFT JOIN points_ledger pl ON pl.id = pc.points_ledger_id";
 
     $params = [];
     if ($statusFilter !== null && in_array($statusFilter, ['pending_review', 'approved', 'rejected'], true)) {
@@ -301,13 +308,15 @@ function claim_get_for_admin(PDO $pdo, int $claimId): ?array
                 p.sku,
                 b.batch_code,
                 pcode.code_last4,
-                rev.full_name AS reviewer_name
+                rev.full_name AS reviewer_name,
+                pl.reference_key AS ledger_reference_key
          FROM purchase_claims pc
          INNER JOIN users u ON u.id = pc.user_id
          INNER JOIN products p ON p.id = pc.product_id
          INNER JOIN batches b ON b.id = pc.batch_id
          INNER JOIN product_codes pcode ON pcode.id = pc.code_id
          LEFT JOIN users rev ON rev.id = pc.reviewed_by
+         LEFT JOIN points_ledger pl ON pl.id = pc.points_ledger_id
          WHERE pc.id = :id
          LIMIT 1'
     );
@@ -318,9 +327,9 @@ function claim_get_for_admin(PDO $pdo, int $claimId): ?array
 
 /**
  * Process an Admin approval or rejection decision on a pending_review claim.
- * Does NOT award points in Task 8 (records decision & audit_logs only).
+ * When approved, atomically awards loyalty points via points_award_for_approved_claim().
  *
- * @return array{success:bool,error:?string}
+ * @return array{success:bool,points_credited:int,ledger_reference:?string,error:?string}
  */
 function claim_process_admin_decision(
     PDO $pdo,
@@ -330,16 +339,16 @@ function claim_process_admin_decision(
     string $reviewNotes = ''
 ): array {
     if ($adminId <= 0 || $claimId <= 0) {
-        return ['success' => false, 'error' => 'Invalid claim or administrator reference.'];
+        return ['success' => false, 'points_credited' => 0, 'ledger_reference' => null, 'error' => 'Invalid claim or administrator reference.'];
     }
 
     if (!in_array($decision, ['approved', 'rejected'], true)) {
-        return ['success' => false, 'error' => 'Invalid verification decision.'];
+        return ['success' => false, 'points_credited' => 0, 'ledger_reference' => null, 'error' => 'Invalid verification decision.'];
     }
 
     $cleanNotes = trim($reviewNotes);
     if ($decision === 'rejected' && mb_strlen($cleanNotes) < 3) {
-        return ['success' => false, 'error' => 'Please provide a rejection reason (at least 3 characters).'];
+        return ['success' => false, 'points_credited' => 0, 'ledger_reference' => null, 'error' => 'Please provide a rejection reason (at least 3 characters).'];
     }
 
     $pdo->beginTransaction();
@@ -355,32 +364,36 @@ function claim_process_admin_decision(
 
         if ($claim === false) {
             $pdo->rollBack();
-            return ['success' => false, 'error' => 'Purchase claim not found.'];
+            return ['success' => false, 'points_credited' => 0, 'ledger_reference' => null, 'error' => 'Purchase claim not found.'];
         }
 
         if ((string) $claim['verification_status'] !== 'pending_review') {
             $pdo->rollBack();
-            return ['success' => false, 'error' => 'Only pending_review claims can be processed.'];
+            return ['success' => false, 'points_credited' => 0, 'ledger_reference' => null, 'error' => 'Only pending_review claims can be processed.'];
         }
+
+        $pointsStatus = $decision === 'rejected' ? 'not_eligible' : 'unprocessed';
 
         $updStmt = $pdo->prepare(
             "UPDATE purchase_claims
              SET verification_status = :status,
+                 points_status = :points_status,
                  reviewed_by = :admin_id,
                  reviewed_at = NOW(),
                  review_notes = :notes
              WHERE id = :id AND verification_status = 'pending_review'"
         );
         $updStmt->execute([
-            ':status'   => $decision,
-            ':admin_id' => $adminId,
-            ':notes'    => $cleanNotes !== '' ? mb_substr($cleanNotes, 0, 255) : null,
-            ':id'       => $claimId,
+            ':status'        => $decision,
+            ':points_status' => $pointsStatus,
+            ':admin_id'      => $adminId,
+            ':notes'         => $cleanNotes !== '' ? mb_substr($cleanNotes, 0, 255) : null,
+            ':id'            => $claimId,
         ]);
 
         if ($updStmt->rowCount() !== 1) {
             $pdo->rollBack();
-            return ['success' => false, 'error' => 'This claim was already processed by another review.'];
+            return ['success' => false, 'points_credited' => 0, 'ledger_reference' => null, 'error' => 'This claim was already processed by another review.'];
         }
 
         catalog_log_audit(
@@ -398,14 +411,37 @@ function claim_process_admin_decision(
             )
         );
 
+        $pointsCredited = 0;
+        $ledgerRef      = null;
+
+        if ($decision === 'approved') {
+            $awardRes = points_award_for_approved_claim($pdo, $adminId, $claimId);
+            if (!$awardRes['success']) {
+                $pdo->rollBack();
+                return [
+                    'success'          => false,
+                    'points_credited'  => 0,
+                    'ledger_reference' => null,
+                    'error'            => $awardRes['error'] ?? 'Could not credit points for approved claim.',
+                ];
+            }
+            $pointsCredited = $awardRes['points_credited'];
+            $ledgerRef      = $awardRes['reference_key'];
+        }
+
         $pdo->commit();
-        return ['success' => true, 'error' => null];
+        return [
+            'success'          => true,
+            'points_credited'  => $pointsCredited,
+            'ledger_reference' => $ledgerRef,
+            'error'            => null,
+        ];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
         error_log('[VeroBox Admin Claim Decision Error] ' . $e->getMessage());
-        return ['success' => false, 'error' => 'Unable to record claim decision right now.'];
+        return ['success' => false, 'points_credited' => 0, 'ledger_reference' => null, 'error' => 'Unable to record claim decision right now.'];
     }
 }
 

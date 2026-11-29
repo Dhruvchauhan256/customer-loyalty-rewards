@@ -36,6 +36,7 @@ $claims             = [];
 $availableRewards   = [];
 $redemptions        = [];
 $recentActivity     = [];
+$transactions       = [];
 
 try {
     $pdo = get_pdo();
@@ -46,6 +47,7 @@ try {
     $availableRewards   = customer_dashboard_get_available_rewards($pdo);
     $redemptions        = customer_dashboard_get_redemptions($pdo, $customerId);
     $recentActivity     = customer_dashboard_get_recent_activity($pdo, $customerId);
+    $transactions       = customer_dashboard_get_transactions($pdo, $customerId, 15);
 } catch (Throwable $e) {
     error_log('[VeroBox Customer Dashboard Error] ' . $e->getMessage());
     $dbError = 'Some loyalty account details could not be loaded right now. Please try again later.';
@@ -585,6 +587,61 @@ $navItems = [
                                             <td class="text-secondary"><?= e((string) ($red['created_at'] ?? '')) ?></td>
                                             <td class="text-end fw-semibold"><?= e((string) ($red['points_spent'] ?? 0)) ?></td>
                                             <td><span class="vb-status-pill <?= $rPill ?>"><?= e(ucfirst($rStatus)) ?></span></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Points Transaction History -->
+                <div class="vb-panel-card p-3 p-md-4" id="points-history">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h2 class="h6 fw-bold mb-0">Points Transaction History</h2>
+                            <div class="small text-secondary">Immutable ledger of all credits and debits on your account</div>
+                        </div>
+                        <span class="badge text-bg-light border text-secondary">Latest <?= e((string) count($transactions)) ?></span>
+                    </div>
+
+                    <?php if (count($transactions) === 0): ?>
+                        <div class="text-center text-secondary py-4 small">No loyalty points transactions recorded yet.</div>
+                    <?php else: ?>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Txn ID</th>
+                                        <th>Date</th>
+                                        <th>Type</th>
+                                        <th>Description</th>
+                                        <th>Direction</th>
+                                        <th class="text-end">Points</th>
+                                        <th class="text-end">Balance After</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($transactions as $txn): ?>
+                                        <?php
+                                        $delta = (int) ($txn['points_delta'] ?? 0);
+                                        $isCredit = $delta > 0;
+                                        $typeLabel = ucwords(str_replace('_', ' ', (string) ($txn['entry_type'] ?? '')));
+                                        ?>
+                                        <tr>
+                                            <td class="fw-semibold">#<?= e((string) $txn['id']) ?></td>
+                                            <td class="text-secondary"><?= e((string) ($txn['created_at'] ?? '')) ?></td>
+                                            <td><span class="badge text-bg-light border text-dark"><?= e($typeLabel) ?></span></td>
+                                            <td><?= e($txn['note'] ?? '') ?></td>
+                                            <td>
+                                                <span class="vb-status-pill <?= $isCredit ? 'vb-status-approved' : 'vb-status-rejected' ?>">
+                                                    <?= $isCredit ? 'Credit' : 'Debit' ?>
+                                                </span>
+                                            </td>
+                                            <td class="text-end fw-bold <?= $isCredit ? 'text-success' : 'text-danger' ?>">
+                                                <?= $isCredit ? '+' : '' ?><?= e((string) $delta) ?>
+                                            </td>
+                                            <td class="text-end fw-semibold"><?= e((string) ($txn['balance_after'] ?? 0)) ?></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 </tbody>

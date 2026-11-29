@@ -260,12 +260,12 @@ try {
     $adminList = claim_list_for_admin($pdo, 'pending_review');
     t8_assert(count($adminList) >= 2 && $adminList[0]['verification_status'] === 'pending_review', '22. Admin views pending_review claims');
 
-    // 27/30: Admin approves claim #1 -> status approved, audit_logs recorded, ZERO points awarded
+    // 27/30: Admin approves claim #1 -> status approved, audit_logs recorded, and Task 9 credits 100 pts atomically
     $appRes = claim_process_admin_decision($pdo, 1, (int) $c1Res['claim_id'], 'approved', 'Verified invoice');
     t8_assert($appRes['success'], '27. Valid admin approval updates claim to approved');
     $c1AfterApp = claim_get_for_admin($pdo, (int) $c1Res['claim_id']);
     t8_assert($c1AfterApp['verification_status'] === 'approved' && (int) $c1AfterApp['reviewed_by'] === 1, 'Approval records reviewer and timestamp');
-    t8_assert((int) $pdo->query('SELECT points_balance FROM users WHERE id = 2')->fetchColumn() === $ananyaBeforePts, 'Approval does NOT award points in Task 8');
+    t8_assert((int) $pdo->query('SELECT points_balance FROM users WHERE id = 2')->fetchColumn() === ($ananyaBeforePts + 100), 'Approval atomically credits eligible batch points (Task 9 integration)');
 
     // 24/31: Reprocessing non-pending claim rejected (concurrency/double-review guard)
     $reprocess = claim_process_admin_decision($pdo, 1, (int) $c1Res['claim_id'], 'rejected', 'Changed mind');
@@ -295,8 +295,8 @@ try {
     t8_assert(!$approveRejected['success'], '8.1c. Rejected claim cannot be approved afterward');
 
     $rohanPtsAfterRej = (int) $pdo->query('SELECT points_balance FROM users WHERE id = 3')->fetchColumn();
-    $ledgerAfterDecisionsCnt = (int) $pdo->query('SELECT COUNT(*) FROM points_ledger')->fetchColumn();
-    t8_assert($rohanPtsAfterRej === 100 && $ledgerAfterDecisionsCnt === $ledgerBeforeCnt, '8.1d. Neither approval nor rejection mutates users.points_balance or points_ledger');
+    $rejLedgerCount = (int) $pdo->query("SELECT COUNT(*) FROM points_ledger WHERE reference_type = 'claim' AND reference_id = '" . (int) $c2Res['claim_id'] . "'")->fetchColumn();
+    t8_assert($rohanPtsAfterRej === 100 && $rejLedgerCount === 0, '8.1d. Rejection awards 0 points and creates 0 points_ledger entries');
 
     $auditDecisionCnt = (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE action IN ('approve_claim','reject_claim')")->fetchColumn();
     t8_assert($auditDecisionCnt === 2, '30. Admin decisions recorded in audit_logs');

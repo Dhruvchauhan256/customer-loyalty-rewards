@@ -127,6 +127,10 @@ CREATE TABLE IF NOT EXISTS `purchase_claims` (
     `product_id`               INT UNSIGNED    NOT NULL,
     `batch_id`                 INT UNSIGNED    NOT NULL,
     `points_awarded`           INT UNSIGNED    NOT NULL,
+    `points_credited`          INT UNSIGNED    NOT NULL DEFAULT 0,
+    `points_status`            ENUM('unprocessed', 'credited', 'not_eligible') NOT NULL DEFAULT 'unprocessed',
+    `points_credited_at`       DATETIME        NULL,
+    `points_ledger_id`         BIGINT UNSIGNED NULL,
     `verification_status`      ENUM('approved', 'pending_review', 'rejected') NOT NULL DEFAULT 'pending_review',
     `retailer_name`            VARCHAR(120)    NULL,
     `purchase_date`            DATE            NULL,
@@ -141,10 +145,12 @@ CREATE TABLE IF NOT EXISTS `purchase_claims` (
     `updated_at`               DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_purchase_claims_code_id` (`code_id`),
+    UNIQUE KEY `uq_claims_points_ledger_id` (`points_ledger_id`),
     KEY `idx_claims_user_created` (`user_id`, `created_at`),
     KEY `idx_claims_product_id` (`product_id`),
     KEY `idx_claims_batch_id` (`batch_id`),
     KEY `idx_claims_status_created` (`verification_status`, `created_at`),
+    KEY `idx_claims_points_status` (`points_status`),
     KEY `idx_claims_reviewed_by` (`reviewed_by`),
     CONSTRAINT `fk_claims_code` FOREIGN KEY (`code_id`) REFERENCES `product_codes` (`id`)
         ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -306,6 +312,12 @@ CREATE TABLE IF NOT EXISTS `points_ledger` (
     CONSTRAINT `chk_ledger_balance_before` CHECK (`balance_before` >= 0),
     CONSTRAINT `chk_ledger_balance_math` CHECK (`balance_after` >= 0 AND `balance_after` = `balance_before` + `points_delta`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Link purchase_claims.points_ledger_id to points_ledger(id) after both tables exist.
+ALTER TABLE `purchase_claims`
+    ADD CONSTRAINT `fk_claims_points_ledger`
+        FOREIGN KEY (`points_ledger_id`) REFERENCES `points_ledger` (`id`)
+        ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 11. audit_logs: Immutable accountability log of administrative actions
