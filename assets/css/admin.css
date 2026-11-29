@@ -152,6 +152,7 @@ body.vb-admin-body {
     background: #FFFFFF;
     border: 1px solid var(--vb-border);
     border-radius: 16px;
+    padding: 1.25rem;
     box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.06);
 }
 
@@ -191,4 +192,75 @@ body.vb-admin-body {
     background: linear-gradient(180deg, #1E1B4B 0%, #312E81 55%, #3B1D6E 100%);
     color: #E2E8F0;
     width: 280px;
+}
+
+/* Accessibility: clear keyboard focus indicators */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid #4F46E5;
+    outline-offset: 2px;
+}
+
+.vb-sidebar a:focus-visible,
+.vb-sidebar button:focus-visible,
+.vb-mobile-sidebar a:focus-visible,
+.vb-mobile-sidebar button:focus-visible {
+    outline: 2px solid #A5F3FC;
+    outline-offset: 2px;
+}
+
+/* Table & Layout Overflow Safety */
+.vb-main {
+    overflow-x: hidden;
+}
+
+.table-responsive {
+    -webkit-overflow-scrolling: touch;
+}
+
+.table th,
+.table td {
+    vertical-align: middle;
+}
+
+/* Tablet & Mobile Responsive Refinements */
+@media (max-width: 991.98px) {
+    .vb-topbar {
+        padding: 0.75rem 1rem;
+    }
+
+    .vb-content {
+        padding: 1rem;
+    }
+
+    .vb-panel-card {
+        padding: 1rem;
+        border-radius: 14px;
+    }
+
+    .vb-nav-link,
+    .btn-sm {
+        min-height: 36px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .vb-kpi-value {
+        font-size: 1.5rem;
+    }
+
+    .vb-chart-wrap {
+        height: 220px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vb-kpi-card,
+    .vb-nav-link,
+    .vb-reward-card {
+        transition: none;
+    }
 }

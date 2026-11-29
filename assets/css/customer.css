@@ -68,3 +68,13 @@
     border-radius: 6px;
     color: var(--vb-slate-900);
 }
+
+@media (max-width: 575.98px) {
+    .vb-loyalty-pass {
+        padding: 1.15rem;
+    }
+
+    .vb-pass-balance {
+        font-size: 1.85rem;
+    }
+}
