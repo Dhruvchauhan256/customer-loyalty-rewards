@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'auth.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'fraud_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'email_service.php';
 
 /**
@@ -160,15 +161,73 @@ function auth_role_redirect_path(string $role, string $prefix = ''): string
         : $prefix . 'customer/dashboard.php';
 }
 
+function auth_login_rate_limit_file(string $ip, string $normalizedEmail, ?string $dir = null): string
+{
+    $baseDir = $dir ?? (defined('LOGS_PATH') ? LOGS_PATH : (dirname(__DIR__) . DIRECTORY_SEPARATOR . 'logs'));
+    if (!is_dir($baseDir)) {
+        @mkdir($baseDir, 0750, true);
+    }
+    $hash = hash('sha256', $ip . '|' . $normalizedEmail);
+    return $baseDir . DIRECTORY_SEPARATOR . 'login_ratelimit_' . $hash . '.json';
+}
+
+function auth_login_rate_limit_allowed(string $ip, string $normalizedEmail, ?string $dir = null): bool
+{
+    $cfg  = fraud_get_rate_limit_config();
+    $file = auth_login_rate_limit_file($ip, $normalizedEmail, $dir);
+    if (!is_file($file)) {
+        return true;
+    }
+
+    $raw = @file_get_contents($file);
+    $timestamps = is_string($raw) ? json_decode($raw, true) : [];
+    if (!is_array($timestamps)) {
+        return true;
+    }
+
+    $cutoff = time() - ($cfg['window_minutes'] * 60);
+    $recent = array_values(array_filter($timestamps, static fn($ts): bool => is_int($ts) && $ts >= $cutoff));
+    return count($recent) < $cfg['ip_max_fails'];
+}
+
+function auth_login_rate_limit_record_failure(string $ip, string $normalizedEmail, ?string $dir = null): void
+{
+    $cfg  = fraud_get_rate_limit_config();
+    $file = auth_login_rate_limit_file($ip, $normalizedEmail, $dir);
+    $now  = time();
+    $cutoff = $now - ($cfg['window_minutes'] * 60);
+
+    $recent = [];
+    if (is_file($file)) {
+        $raw = @file_get_contents($file);
+        $decoded = is_string($raw) ? json_decode($raw, true) : [];
+        if (is_array($decoded)) {
+            $recent = array_values(array_filter($decoded, static fn($ts): bool => is_int($ts) && $ts >= $cutoff));
+        }
+    }
+
+    $recent[] = $now;
+    @file_put_contents($file, json_encode($recent), LOCK_EX);
+}
+
+function auth_login_rate_limit_clear(string $ip, string $normalizedEmail, ?string $dir = null): void
+{
+    $file = auth_login_rate_limit_file($ip, $normalizedEmail, $dir);
+    if (is_file($file)) {
+        @unlink($file);
+    }
+}
+
 /**
  * Attempt user login for either customer or administrator via PDO.
  * Regenerates session ID on success and returns generic errors on failure.
  *
  * @return array{success:bool,role:?string,redirect:?string,error:?string}
  */
-function auth_attempt_login(PDO $pdo, string $email, string $password): array
+function auth_attempt_login(PDO $pdo, string $email, string $password, ?string $rateLimitDir = null): array
 {
     $normalizedEmail = strtolower(trim($email));
+    $clientIp        = fraud_get_client_ip();
 
     if ($normalizedEmail === '' || $password === '' || filter_var($normalizedEmail, FILTER_VALIDATE_EMAIL) === false) {
         return [
@@ -176,6 +235,15 @@ function auth_attempt_login(PDO $pdo, string $email, string $password): array
             'role'     => null,
             'redirect' => null,
             'error'    => 'Invalid email or password.',
+        ];
+    }
+
+    if (!auth_login_rate_limit_allowed($clientIp, $normalizedEmail, $rateLimitDir)) {
+        return [
+            'success'  => false,
+            'role'     => null,
+            'redirect' => null,
+            'error'    => 'Too many failed sign-in attempts. Please wait before trying again.',
         ];
     }
 
@@ -190,6 +258,7 @@ function auth_attempt_login(PDO $pdo, string $email, string $password): array
         $user = $stmt->fetch();
 
         if ($user === false || !auth_verify_password($password, (string) $user['password_hash'])) {
+            auth_login_rate_limit_record_failure($clientIp, $normalizedEmail, $rateLimitDir);
             return [
                 'success'  => false,
                 'role'     => null,
@@ -216,6 +285,7 @@ function auth_attempt_login(PDO $pdo, string $email, string $password): array
         $loginTsStmt = $pdo->prepare('UPDATE users SET last_login_at = NOW() WHERE id = :id');
         $loginTsStmt->execute([':id' => (int) $user['id']]);
 
+        auth_login_rate_limit_clear($clientIp, $normalizedEmail, $rateLimitDir);
         auth_login_user($user);
 
         $role = (string) $user['role'];

@@ -6,6 +6,7 @@
 
 # Application logs & runtime debug outputs
 logs/*.log
+logs/login_ratelimit_*.json
 *.log
 
 # Uploaded customer/admin files (keep directory structure & protection rules only)

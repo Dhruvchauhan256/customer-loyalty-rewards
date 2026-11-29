@@ -199,10 +199,24 @@ function app_send_security_headers(): void
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+    header(
+        "Content-Security-Policy: default-src 'self'; "
+        . "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        . "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
+        . "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; "
+        . "img-src 'self' data:; "
+        . "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
+    );
 }
 
 // Auto-load local .env if present (never required in source control; ignored by Git).
 app_load_env(ROOT_PATH . DIRECTORY_SEPARATOR . '.env');
+
+// Suppress PHP error display in web responses unless APP_DEBUG=true.
+if (!env_bool('APP_DEBUG', false)) {
+    @ini_set('display_errors', '0');
+    @ini_set('log_errors', '1');
+}
 
 // Apply configured timezone safely.
 $appTimezone = (string) env_value('APP_TIMEZONE', 'Asia/Kolkata');

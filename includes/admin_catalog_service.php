@@ -620,7 +620,7 @@ function catalog_get_batch_codes(PDO $pdo, int $batchId, ?string $statusFilter =
  */
 function catalog_csv_safe_cell(string $value): string
 {
-    if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+    if ($value !== '' && preg_match('/^\s*[=+\-@\t\r]/', $value) === 1) {
         return "'" . $value;
     }
     return $value;
