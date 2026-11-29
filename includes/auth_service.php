@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'auth.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'email_service.php';
 
 /**
  * Validate customer registration inputs strictly on the server.
@@ -108,9 +109,26 @@ function auth_register_customer(PDO $pdo, array $input): array
             ':password_hash' => $passwordHash,
         ]);
 
+        $newUserId = (int) $pdo->lastInsertId();
+
+        $welcomeEmailId = email_queue_event($pdo, [
+            'user_id'         => $newUserId,
+            'recipient_email' => $clean['email'],
+            'recipient_name'  => $clean['full_name'],
+            'event_type'      => 'welcome_registration',
+            'dedup_key'       => 'welcome_registration:user:' . $newUserId,
+            'template_data'   => [
+                'customer_name' => $clean['full_name'],
+                'reference'     => $clean['email'],
+            ],
+        ]);
+        if ($welcomeEmailId !== null) {
+            email_dispatch_queued($pdo, $welcomeEmailId);
+        }
+
         return [
             'success' => true,
-            'user_id' => (int) $pdo->lastInsertId(),
+            'user_id' => $newUserId,
             'errors'  => [],
         ];
     } catch (PDOException $e) {

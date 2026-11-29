@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'admin_catalog_service.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'notification_service.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'email_service.php';
 
 const SUPPORT_CATEGORIES = ['Account', 'Purchase Claim', 'Points', 'Rewards', 'Technical Issue', 'Other'];
 const SUPPORT_PRIORITIES = ['Low', 'Medium', 'High'];
@@ -150,7 +151,22 @@ function support_create_ticket(PDO $pdo, int $customerId, array $input): array
             $ticketId
         );
 
+        $emailId = email_queue_for_user(
+            $pdo,
+            $customerId,
+            'support_ticket_received',
+            'support_ticket_received:ticket:' . $ticketId . ':u' . $customerId,
+            [
+                'reference' => $ticketNumber,
+                'note'      => $clean['subject'],
+                'link_path' => 'customer/support.php?id=' . $ticketId,
+            ]
+        );
+
         $pdo->commit();
+        if ($emailId !== null) {
+            email_dispatch_queued($pdo, $emailId);
+        }
         return [
             'success'       => true,
             'ticket_id'     => $ticketId,
@@ -629,7 +645,27 @@ function support_admin_reply_and_update(
             ]);
         }
 
+        $emailId = null;
+        if (($cleanReply !== '' && $msgId !== null) || $statusChanged) {
+            $dedupPart = $msgId !== null ? ('msg:' . $msgId) : ('status:' . $newStatus . ':ticket:' . $ticketId);
+            $emailId = email_queue_for_user(
+                $pdo,
+                (int) $ticket['user_id'],
+                'support_ticket_updated',
+                'support_ticket_updated:' . $dedupPart . ':u' . (int) $ticket['user_id'],
+                [
+                    'reference'     => (string) $ticket['ticket_number'],
+                    'ticket_status' => $newStatus,
+                    'note'          => $cleanReply,
+                    'link_path'     => 'customer/support.php?id=' . $ticketId,
+                ]
+            );
+        }
+
         $pdo->commit();
+        if ($emailId !== null) {
+            email_dispatch_queued($pdo, $emailId);
+        }
         return ['success' => true, 'error' => null];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {

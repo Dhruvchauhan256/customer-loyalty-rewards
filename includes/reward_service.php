@@ -22,6 +22,7 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPAR
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'ledger_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'admin_catalog_service.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'notification_service.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'email_service.php';
 
 const REWARD_ALLOWED_CATEGORIES = ['merchandise', 'voucher', 'cashback', 'product_bundle'];
 
@@ -768,7 +769,21 @@ function redemption_process_decision(
             'reference_id'      => $redemptionId,
         ]);
 
+        $emailId = email_queue_for_user(
+            $pdo,
+            (int) $red['user_id'],
+            $decision === 'approved' ? 'redemption_approved' : 'redemption_rejected',
+            ($decision === 'approved' ? 'redemption_approved' : 'redemption_rejected') . ':redemption:' . $redemptionId . ':u' . (int) $red['user_id'],
+            [
+                'reference' => (string) $red['redemption_ref'],
+                'note'      => $decision === 'approved' ? (string) $red['reward_title'] : $cleanNotes,
+            ]
+        );
+
         $pdo->commit();
+        if ($emailId !== null) {
+            email_dispatch_queued($pdo, $emailId);
+        }
         return ['success' => true, 'error' => null];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -845,7 +860,21 @@ function redemption_advance_fulfillment(PDO $pdo, int $adminId, int $redemptionI
             'reference_id'      => $redemptionId,
         ]);
 
+        $emailId = email_queue_for_user(
+            $pdo,
+            (int) $row['user_id'],
+            $nextStatus === 'dispatched' ? 'redemption_dispatched' : 'redemption_completed',
+            ($nextStatus === 'dispatched' ? 'redemption_dispatched' : 'redemption_completed') . ':redemption:' . $redemptionId . ':u' . (int) $row['user_id'],
+            [
+                'reference' => (string) $row['redemption_ref'],
+                'note'      => (string) $row['reward_title'],
+            ]
+        );
+
         $pdo->commit();
+        if ($emailId !== null) {
+            email_dispatch_queued($pdo, $emailId);
+        }
         return ['success' => true, 'error' => null];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {

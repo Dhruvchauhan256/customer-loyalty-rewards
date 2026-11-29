@@ -19,6 +19,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'fraud_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'admin_catalog_service.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'points_service.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'notification_service.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'email_service.php';
 
 /**
  * Validate customer claim form inputs (excluding file upload).
@@ -427,8 +428,9 @@ function claim_process_admin_decision(
             )
         );
 
-        $pointsCredited = 0;
-        $ledgerRef      = null;
+        $pointsCredited  = 0;
+        $ledgerRef       = null;
+        $queuedEmailIds  = [];
 
         if ($decision === 'approved') {
             $awardRes = points_award_for_approved_claim($pdo, $adminId, $claimId);
@@ -443,6 +445,7 @@ function claim_process_admin_decision(
             }
             $pointsCredited = $awardRes['points_credited'];
             $ledgerRef      = $awardRes['reference_key'];
+            $queuedEmailIds[] = $awardRes['email_delivery_id'] ?? null;
 
             notification_create($pdo, [
                 'user_id'           => (int) $claim['user_id'],
@@ -457,6 +460,14 @@ function claim_process_admin_decision(
                 'reference_type'    => 'purchase_claim',
                 'reference_id'      => $claimId,
             ]);
+
+            $queuedEmailIds[] = email_queue_for_user(
+                $pdo,
+                (int) $claim['user_id'],
+                'claim_approved',
+                'claim_approved:claim:' . $claimId . ':u' . (int) $claim['user_id'],
+                ['reference' => 'Claim #' . $claimId]
+            );
         } else {
             notification_create($pdo, [
                 'user_id'           => (int) $claim['user_id'],
@@ -471,9 +482,19 @@ function claim_process_admin_decision(
                 'reference_type'    => 'purchase_claim',
                 'reference_id'      => $claimId,
             ]);
+
+            $queuedEmailIds[] = email_queue_for_user(
+                $pdo,
+                (int) $claim['user_id'],
+                'claim_rejected',
+                'claim_rejected:claim:' . $claimId . ':u' . (int) $claim['user_id'],
+                ['reference' => 'Claim #' . $claimId, 'note' => $cleanNotes]
+            );
         }
 
         $pdo->commit();
+        email_dispatch_many($pdo, $queuedEmailIds);
+
         return [
             'success'          => true,
             'points_credited'  => $pointsCredited,

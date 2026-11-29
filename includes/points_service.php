@@ -15,6 +15,7 @@ declare(strict_types=1);
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'ledger_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'admin_catalog_service.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'notification_service.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'email_service.php';
 
 /**
  * Fetch real-time loyalty points balance and totals for a specific customer.
@@ -313,8 +314,23 @@ function points_award_for_approved_claim(PDO $pdo, int $adminId, int $claimId): 
             'dedup_key'         => notification_build_dedup_key('points_credited', 'purchase_claim', $claimId, (int) $claimRow['user_id']),
         ]);
 
+        $emailDeliveryId = email_queue_for_user(
+            $pdo,
+            (int) $claimRow['user_id'],
+            'points_credited',
+            'points_credited:claim:' . $claimId . ':u' . (int) $claimRow['user_id'],
+            [
+                'reference'     => sprintf('Claim #%d (%s)', $claimId, (string) $claimRow['product_name']),
+                'points'        => $points,
+                'balance_after' => (int) $ledgerResult['balance_after'],
+            ]
+        );
+
         if ($startedLocalTx) {
             $pdo->commit();
+            if ($emailDeliveryId !== null) {
+                email_dispatch_queued($pdo, $emailDeliveryId);
+            }
         }
 
         return [
@@ -324,6 +340,7 @@ function points_award_for_approved_claim(PDO $pdo, int $adminId, int $claimId): 
             'ledger_id'         => $ledgerResult['ledger_id'],
             'reference_key'     => $ledgerResult['reference_key'],
             'balance_after'     => $ledgerResult['balance_after'],
+            'email_delivery_id' => $emailDeliveryId,
             'error'             => null,
         ];
     } catch (Throwable $e) {
