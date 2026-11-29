@@ -21,6 +21,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'config.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'ledger_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'admin_catalog_service.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'notification_service.php';
 
 const REWARD_ALLOWED_CATEGORIES = ['merchandise', 'voucher', 'cashback', 'product_bundle'];
 
@@ -563,6 +564,21 @@ function redemption_submit_request(
         ]);
         $redemptionId = (int) $pdo->lastInsertId();
 
+        notification_notify_active_admins(
+            $pdo,
+            'admin_pending_redemption',
+            'New Reward Redemption Request',
+            sprintf(
+                'Redemption %s for %s (%d pts) is awaiting approval.',
+                $redemptionRef,
+                (string) $rewardRow['title'],
+                $totalCost
+            ),
+            'rewards.php#redemptions',
+            'redemption',
+            $redemptionId
+        );
+
         $pdo->commit();
         return [
             'success'        => true,
@@ -730,6 +746,28 @@ function redemption_process_decision(
             )
         );
 
+        notification_create($pdo, [
+            'user_id'           => (int) $red['user_id'],
+            'notification_type' => $decision === 'approved' ? 'redemption_approved' : 'redemption_rejected',
+            'title'             => $decision === 'approved' ? 'Reward Redemption Approved' : 'Reward Redemption Rejected',
+            'message'           => $decision === 'approved'
+                ? sprintf(
+                    'Your redemption %s for %s (%d pts) has been approved and is being prepared.',
+                    (string) $red['redemption_ref'],
+                    (string) $red['reward_title'],
+                    (int) $red['points_spent']
+                )
+                : sprintf(
+                    'Your redemption %s for %s was rejected (%s). Reserved stock was released and no points were deducted.',
+                    (string) $red['redemption_ref'],
+                    (string) $red['reward_title'],
+                    mb_substr($cleanNotes, 0, 180)
+                ),
+            'link_url'          => 'rewards.php#history',
+            'reference_type'    => 'redemption',
+            'reference_id'      => $redemptionId,
+        ]);
+
         $pdo->commit();
         return ['success' => true, 'error' => null];
     } catch (Throwable $e) {
@@ -755,7 +793,13 @@ function redemption_advance_fulfillment(PDO $pdo, int $adminId, int $redemptionI
 
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare('SELECT id, redemption_ref, status FROM redemptions WHERE id = :id FOR UPDATE');
+        $stmt = $pdo->prepare(
+            'SELECT r.id, r.user_id, r.redemption_ref, r.status, rw.title AS reward_title
+             FROM redemptions r
+             INNER JOIN rewards rw ON rw.id = r.reward_id
+             WHERE r.id = :id
+             FOR UPDATE'
+        );
         $stmt->execute([':id' => $redemptionId]);
         $row = $stmt->fetch();
 
@@ -788,6 +832,18 @@ function redemption_advance_fulfillment(PDO $pdo, int $adminId, int $redemptionI
             $redemptionId,
             sprintf('Transitioned %s from %s to %s.', (string) $row['redemption_ref'], $current, $nextStatus)
         );
+
+        notification_create($pdo, [
+            'user_id'           => (int) $row['user_id'],
+            'notification_type' => $nextStatus === 'dispatched' ? 'redemption_dispatched' : 'redemption_completed',
+            'title'             => $nextStatus === 'dispatched' ? 'Reward Dispatched' : 'Reward Completed',
+            'message'           => $nextStatus === 'dispatched'
+                ? sprintf('Your reward %s (%s) has been dispatched!', (string) $row['reward_title'], (string) $row['redemption_ref'])
+                : sprintf('Your reward %s (%s) has been marked completed. Enjoy your VeroBox reward!', (string) $row['reward_title'], (string) $row['redemption_ref']),
+            'link_url'          => 'rewards.php#history',
+            'reference_type'    => 'redemption',
+            'reference_id'      => $redemptionId,
+        ]);
 
         $pdo->commit();
         return ['success' => true, 'error' => null];

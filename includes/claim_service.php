@@ -18,6 +18,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'code_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'fraud_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'admin_catalog_service.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'points_service.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'notification_service.php';
 
 /**
  * Validate customer claim form inputs (excluding file upload).
@@ -218,6 +219,21 @@ function claim_submit_purchase(
         ]);
 
         $claimId = (int) $pdo->lastInsertId();
+
+        notification_notify_active_admins(
+            $pdo,
+            'admin_pending_claim',
+            'New Purchase Claim Pending Review',
+            sprintf(
+                'Claim #%d was submitted for %s and requires verification.',
+                $claimId,
+                (string) ($codeRow['product_name'] ?? 'a VeroBox product')
+            ),
+            'claims.php',
+            'purchase_claim',
+            $claimId
+        );
+
         $pdo->commit();
 
         return ['success' => true, 'claim_id' => $claimId, 'errors' => []];
@@ -427,6 +443,34 @@ function claim_process_admin_decision(
             }
             $pointsCredited = $awardRes['points_credited'];
             $ledgerRef      = $awardRes['reference_key'];
+
+            notification_create($pdo, [
+                'user_id'           => (int) $claim['user_id'],
+                'notification_type' => 'claim_approved',
+                'title'             => 'Purchase Claim Approved',
+                'message'           => sprintf(
+                    'Your purchase claim #%d has been approved (%d loyalty points awarded).',
+                    $claimId,
+                    $pointsCredited
+                ),
+                'link_url'          => 'claim.php',
+                'reference_type'    => 'purchase_claim',
+                'reference_id'      => $claimId,
+            ]);
+        } else {
+            notification_create($pdo, [
+                'user_id'           => (int) $claim['user_id'],
+                'notification_type' => 'claim_rejected',
+                'title'             => 'Purchase Claim Rejected',
+                'message'           => sprintf(
+                    'Your purchase claim #%d was rejected. Reason: %s',
+                    $claimId,
+                    mb_substr($cleanNotes, 0, 220)
+                ),
+                'link_url'          => 'claim.php',
+                'reference_type'    => 'purchase_claim',
+                'reference_id'      => $claimId,
+            ]);
         }
 
         $pdo->commit();

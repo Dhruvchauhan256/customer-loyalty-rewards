@@ -9,6 +9,7 @@ require_once dirname(__DIR__) . '/includes/csrf.php';
 require_once dirname(__DIR__) . '/includes/flash.php';
 require_once dirname(__DIR__) . '/includes/points_service.php';
 require_once dirname(__DIR__) . '/includes/reward_service.php';
+require_once dirname(__DIR__) . '/includes/notification_service.php';
 
 app_send_security_headers();
 auth_require_customer('../login.php');
@@ -47,6 +48,7 @@ try {
     $spendablePoints = max(0, $balanceInfo['points_balance'] - $pendingReserved);
     $catalog         = reward_list_catalog_for_customer($pdo);
     $redemptions     = redemption_list_for_customer($pdo, $customerId);
+    $unreadNotifCount = notification_get_unread_count($pdo, $customerId);
 } catch (Throwable $e) {
     error_log('[VeroBox Customer Rewards Page Error] ' . $e->getMessage());
     $balanceInfo     = ['points_balance' => 0, 'lifetime_points' => 0, 'total_earned' => 0, 'total_redeemed' => 0];
@@ -54,6 +56,7 @@ try {
     $spendablePoints = 0;
     $catalog         = [];
     $redemptions     = [];
+    $unreadNotifCount = 0;
     $error           = 'Unable to load rewards catalog right now.';
 }
 
@@ -93,6 +96,12 @@ $flashes = flash_get_all();
                 <a href="dashboard.php#purchase-claims" class="vb-nav-link"><span><i class="fa-solid fa-receipt me-2"></i>My Purchase Claims</span></a>
                 <a href="rewards.php" class="vb-nav-link active"><span><i class="fa-solid fa-gift me-2"></i>My Rewards</span></a>
                 <a href="rewards.php#history" class="vb-nav-link"><span><i class="fa-solid fa-clock-rotate-left me-2"></i>Redemption History</span></a>
+                <a href="notifications.php" class="vb-nav-link d-flex align-items-center justify-content-between">
+                    <span><i class="fa-solid fa-bell me-2"></i>Notifications</span>
+                    <?php if ($unreadNotifCount > 0): ?>
+                        <span class="badge rounded-pill text-bg-warning text-dark"><?= e((string) $unreadNotifCount) ?></span>
+                    <?php endif; ?>
+                </a>
             </nav>
             <div class="vb-sidebar-footer">
                 <form method="POST" action="../logout.php" class="m-0">

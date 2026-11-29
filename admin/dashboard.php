@@ -8,6 +8,7 @@ require_once dirname(__DIR__) . '/includes/auth.php';
 require_once dirname(__DIR__) . '/includes/csrf.php';
 require_once dirname(__DIR__) . '/includes/flash.php';
 require_once dirname(__DIR__) . '/includes/admin_dashboard_service.php';
+require_once dirname(__DIR__) . '/includes/notification_service.php';
 
 app_send_security_headers();
 auth_require_admin('../login.php');
@@ -33,11 +34,17 @@ $chartData = [
     'monthly_timeline' => ['labels' => [], 'registrations' => [], 'claims' => []],
 ];
 
+$adminId = (int) auth_current_user_id();
+$adminUnreadNotifCount = 0;
+$adminPendingCounts = ['pending_claims_count' => 0, 'pending_redemptions_count' => 0, 'pending_total' => 0];
+
 try {
     $pdo = get_pdo();
     $metrics   = admin_dashboard_get_metrics($pdo);
     $activity  = admin_dashboard_get_recent_activity($pdo);
     $chartData = admin_dashboard_get_chart_data($pdo);
+    $adminPendingCounts    = notification_get_admin_pending_counts($pdo);
+    $adminUnreadNotifCount = notification_get_unread_count($pdo, $adminId);
 } catch (Throwable $e) {
     error_log('[VeroBox Admin Dashboard Error] ' . $e->getMessage());
     $dbError = 'Dashboard metrics are temporarily unavailable. Please verify your database connection.';
@@ -54,6 +61,7 @@ $navItems = [
     ['label' => 'Products & Codes',      'icon' => 'fa-boxes-stacked',    'active' => false, 'upcoming' => false, 'href' => 'products.php'],
     ['label' => 'Purchase Verification', 'icon' => 'fa-receipt',          'active' => false, 'upcoming' => false, 'href' => 'claims.php'],
     ['label' => 'Reward Management',     'icon' => 'fa-gift',             'active' => false, 'upcoming' => false, 'href' => 'rewards.php'],
+    ['label' => 'Notifications',         'icon' => 'fa-bell',             'active' => false, 'upcoming' => false, 'href' => 'notifications.php', 'badge' => max($adminUnreadNotifCount, $adminPendingCounts['pending_total'])],
     ['label' => 'Reports & Analytics',   'icon' => 'fa-chart-line',       'active' => false, 'upcoming' => true,  'href' => '#'],
     ['label' => 'Settings',              'icon' => 'fa-sliders',          'active' => false, 'upcoming' => true,  'href' => '#'],
 ];
@@ -93,8 +101,11 @@ $navItems = [
                             <span class="vb-upcoming-pill">Soon</span>
                         </span>
                     <?php else: ?>
-                        <a href="<?= e($item['href']) ?>" class="vb-nav-link <?= $item['active'] ? 'active' : '' ?>">
+                        <a href="<?= e($item['href']) ?>" class="vb-nav-link <?= $item['active'] ? 'active' : '' ?> d-flex align-items-center justify-content-between">
                             <span><i class="fa-solid <?= e($item['icon']) ?> me-2"></i><?= e($item['label']) ?></span>
+                            <?php if (!empty($item['badge']) && (int) $item['badge'] > 0): ?>
+                                <span class="badge rounded-pill text-bg-warning text-dark"><?= e((string) $item['badge']) ?></span>
+                            <?php endif; ?>
                         </a>
                     <?php endif; ?>
                 <?php endforeach; ?>
@@ -158,6 +169,15 @@ $navItems = [
                 </div>
 
                 <div class="d-flex align-items-center gap-3">
+                    <a href="notifications.php" class="btn btn-sm btn-outline-secondary position-relative" aria-label="Admin Notifications">
+                        <i class="fa-solid fa-bell"></i>
+                        <?php $adminBellBadge = max($adminUnreadNotifCount, $adminPendingCounts['pending_total']); ?>
+                        <?php if ($adminBellBadge > 0): ?>
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">
+                                <?= e((string) $adminBellBadge) ?>
+                            </span>
+                        <?php endif; ?>
+                    </a>
                     <div class="dropdown">
                         <button class="btn vb-btn-outline btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <span class="badge rounded-pill text-bg-primary">Admin</span>

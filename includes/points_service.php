@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'ledger_helper.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'admin_catalog_service.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'notification_service.php';
 
 /**
  * Fetch real-time loyalty points balance and totals for a specific customer.
@@ -294,6 +295,23 @@ function points_award_for_approved_claim(PDO $pdo, int $adminId, int $claimId): 
                 $referenceKey
             )
         );
+
+        notification_create($pdo, [
+            'user_id'           => (int) $claimRow['user_id'],
+            'notification_type' => 'points_credited',
+            'title'             => 'Loyalty Points Credited',
+            'message'           => sprintf(
+                '+%d loyalty points were credited to your account for %s (Claim #%d). New balance: %d pts.',
+                $points,
+                (string) $claimRow['product_name'],
+                $claimId,
+                $ledgerResult['balance_after']
+            ),
+            'link_url'          => 'dashboard.php#points-history',
+            'reference_type'    => 'points_ledger',
+            'reference_id'      => $ledgerResult['ledger_id'],
+            'dedup_key'         => notification_build_dedup_key('points_credited', 'purchase_claim', $claimId, (int) $claimRow['user_id']),
+        ]);
 
         if ($startedLocalTx) {
             $pdo->commit();

@@ -8,6 +8,7 @@ require_once dirname(__DIR__) . '/includes/auth.php';
 require_once dirname(__DIR__) . '/includes/csrf.php';
 require_once dirname(__DIR__) . '/includes/flash.php';
 require_once dirname(__DIR__) . '/includes/customer_dashboard_service.php';
+require_once dirname(__DIR__) . '/includes/notification_service.php';
 
 app_send_security_headers();
 auth_require_customer('../login.php');
@@ -37,6 +38,7 @@ $availableRewards   = [];
 $redemptions        = [];
 $recentActivity     = [];
 $transactions       = [];
+$unreadNotifCount   = 0;
 
 try {
     $pdo = get_pdo();
@@ -48,6 +50,7 @@ try {
     $redemptions        = customer_dashboard_get_redemptions($pdo, $customerId);
     $recentActivity     = customer_dashboard_get_recent_activity($pdo, $customerId);
     $transactions       = customer_dashboard_get_transactions($pdo, $customerId, 15);
+    $unreadNotifCount   = notification_get_unread_count($pdo, $customerId);
 } catch (Throwable $e) {
     error_log('[VeroBox Customer Dashboard Error] ' . $e->getMessage());
     $dbError = 'Some loyalty account details could not be loaded right now. Please try again later.';
@@ -65,6 +68,7 @@ $navItems = [
     ['label' => 'My Purchase Claims', 'icon' => 'fa-receipt',         'href' => '#purchase-claims',     'active' => false, 'upcoming' => false],
     ['label' => 'My Rewards',         'icon' => 'fa-gift',            'href' => 'rewards.php',          'active' => false, 'upcoming' => false],
     ['label' => 'Redemption History', 'icon' => 'fa-clock-rotate-left','href' => 'rewards.php#history', 'active' => false, 'upcoming' => false],
+    ['label' => 'Notifications',      'icon' => 'fa-bell',            'href' => 'notifications.php',    'active' => false, 'upcoming' => false, 'badge' => $unreadNotifCount],
     ['label' => 'Help & Support',     'icon' => 'fa-circle-question', 'href' => '#',                    'active' => false, 'upcoming' => true],
 ];
 ?>
@@ -104,8 +108,11 @@ $navItems = [
                             <span class="vb-upcoming-pill">Soon</span>
                         </span>
                     <?php else: ?>
-                        <a href="<?= e($item['href']) ?>" class="vb-nav-link <?= $item['active'] ? 'active' : '' ?>">
+                        <a href="<?= e($item['href']) ?>" class="vb-nav-link <?= $item['active'] ? 'active' : '' ?> d-flex align-items-center justify-content-between">
                             <span><i class="fa-solid <?= e($item['icon']) ?> me-2"></i><?= e($item['label']) ?></span>
+                            <?php if (!empty($item['badge']) && (int) $item['badge'] > 0): ?>
+                                <span class="badge rounded-pill text-bg-warning text-dark"><?= e((string) $item['badge']) ?></span>
+                            <?php endif; ?>
                         </a>
                     <?php endif; ?>
                 <?php endforeach; ?>
@@ -169,6 +176,14 @@ $navItems = [
                 </div>
 
                 <div class="d-flex align-items-center gap-2 gap-md-3">
+                    <a href="notifications.php" class="btn btn-sm btn-outline-secondary position-relative" aria-label="Notifications">
+                        <i class="fa-solid fa-bell"></i>
+                        <?php if ($unreadNotifCount > 0): ?>
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">
+                                <?= e((string) $unreadNotifCount) ?>
+                            </span>
+                        <?php endif; ?>
+                    </a>
                     <span class="badge rounded-pill px-3 py-2 d-none d-sm-inline-flex align-items-center gap-1" style="background: rgba(79, 70, 229, 0.12); color: #4F46E5;">
                         <i class="fa-solid fa-coins"></i> <?= e((string) $summary['available_points']) ?> pts
                     </span>
