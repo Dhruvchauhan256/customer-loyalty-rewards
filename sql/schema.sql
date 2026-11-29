@@ -1,7 +1,7 @@
 -- =============================================================================
 -- VeroBox Rewards - Customer Loyalty Rewards System
 -- MySQL / MariaDB Relational Database Schema (InnoDB, utf8mb4)
--- Compatible with MySQL 8.0+ and MariaDB 10.4+ (XAMPP)
+-- Compatible with MySQL 8.0.16+ and MariaDB 10.4+ (required for CHECK constraints)
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS `verobox_rewards`
@@ -117,7 +117,8 @@ CREATE TABLE IF NOT EXISTS `product_codes` (
 -- -----------------------------------------------------------------------------
 -- 5. purchase_claims: Verified or admin-review-pending purchase claims
 --    UNIQUE(code_id) prevents code reuse at database constraint level.
---    Receipt uploads start as pending_review and NEVER auto-credit points.
+--    Fail-safe default is pending_review; eligible instant claims must
+--    explicitly set 'approved' only after full server-side validation.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `purchase_claims` (
     `id`                       BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -126,7 +127,7 @@ CREATE TABLE IF NOT EXISTS `purchase_claims` (
     `product_id`               INT UNSIGNED    NOT NULL,
     `batch_id`                 INT UNSIGNED    NOT NULL,
     `points_awarded`           INT UNSIGNED    NOT NULL,
-    `verification_status`      ENUM('approved', 'pending_review', 'rejected') NOT NULL DEFAULT 'approved',
+    `verification_status`      ENUM('approved', 'pending_review', 'rejected') NOT NULL DEFAULT 'pending_review',
     `retailer_name`            VARCHAR(120)    NULL,
     `purchase_date`            DATE            NULL,
     `declared_purchase_amount` DECIMAL(10, 2)  NULL,

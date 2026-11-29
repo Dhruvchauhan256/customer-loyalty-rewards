@@ -79,6 +79,8 @@ $requiredTokens = [
     'balance_before'                   => 'Ledger preserves balance_before',
     'balance_after'                    => 'Ledger preserves balance_after',
     'verification_status'              => 'purchase_claims includes verification_status (pending_review/approved/rejected)',
+    "DEFAULT 'pending_review'"         => 'purchase_claims.verification_status defaults to fail-safe pending_review',
+    'MySQL 8.0.16+'                    => 'schema.sql documents MySQL 8.0.16+ compatibility for CHECK constraints',
     'unit_mrp'                         => 'products uses DECIMAL monetary value unit_mrp',
     'monetary_value'                   => 'rewards uses DECIMAL monetary value monetary_value',
     'ENGINE=InnoDB'                    => 'Tables use InnoDB engine',
@@ -201,11 +203,40 @@ try {
     )->fetchAll();
     t3_assert(count($mismatches) === 0, 'Every seeded user points_balance matches SUM(points_ledger.points_delta)');
 
+    // Verify explicitly approved seed claims 1..5 imported as 'approved' and claim 6 as 'pending_review'
+    $approvedSeedCount = (int) $pdo->query(
+        "SELECT COUNT(*) FROM purchase_claims WHERE id BETWEEN 1 AND 5 AND verification_status = 'approved'"
+    )->fetchColumn();
+    t3_assert($approvedSeedCount === 5, 'Explicitly approved seed claims (1..5) imported with status approved');
+
     // Verify pending_review claim #6 awarded 0 ledger points
     $pendingLedger = (int) $pdo->query(
         "SELECT COUNT(*) FROM points_ledger WHERE reference_type = 'claim' AND reference_id = '6'"
     )->fetchColumn();
     t3_assert($pendingLedger === 0, 'Pending receipt claim #6 has zero points_ledger entries before admin approval');
+
+    // Verify a newly inserted purchase_claims row without explicit verification_status defaults to pending_review and awards 0 ledger points
+    $testHash = hash('sha256', 'task31-default-pending-test');
+    $pdo->prepare(
+        "INSERT INTO product_codes (batch_id, code_hash, code_encrypted, code_last4, status, claimed_by, claimed_at)
+         VALUES (1, :h, 'v1:test:test:test', 'TEST', 'claimed', 4, NOW())"
+    )->execute([':h' => $testHash]);
+    $newCodeId = (int) $pdo->lastInsertId();
+
+    $pdo->prepare(
+        "INSERT INTO purchase_claims (code_id, user_id, product_id, batch_id, points_awarded, claim_source, ip_address)
+         VALUES (:cid, 4, 1, 1, 100, 'web_manual', '127.0.0.1')"
+    )->execute([':cid' => $newCodeId]);
+    $newClaimId = (int) $pdo->lastInsertId();
+
+    $defaultStatus = $pdo->query("SELECT verification_status FROM purchase_claims WHERE id = {$newClaimId}")->fetchColumn();
+    $newClaimLedgerCount = (int) $pdo->query(
+        "SELECT COUNT(*) FROM points_ledger WHERE reference_type = 'claim' AND reference_id = '{$newClaimId}'"
+    )->fetchColumn();
+    $meeraBalanceAfterInsert = (int) $pdo->query('SELECT points_balance FROM users WHERE id = 4')->fetchColumn();
+
+    t3_assert($defaultStatus === 'pending_review', 'Newly inserted purchase_claims row defaults to pending_review');
+    t3_assert($newClaimLedgerCount === 0 && $meeraBalanceAfterInsert === 0, 'Default pending_review claim creates zero points_ledger entries and awards 0 points');
 
     // Verify duplicate points_ledger.reference_key is rejected by DB
     $dupRejected = false;

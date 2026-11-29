@@ -103,7 +103,7 @@ Customer submits Box Code (+ optional Receipt if SKU requires_receipt = 1)
 
 ## 4. Implemented MySQL Data Model (11 InnoDB Entities)
 
-All tables are defined in [sql/schema.sql](sql/schema.sql) using `InnoDB` and `utf8mb4_unicode_ci`.
+All tables are defined in [sql/schema.sql](sql/schema.sql) using `InnoDB` and `utf8mb4_unicode_ci` (targeting **MySQL 8.0.16+** or **MariaDB 10.4+** for full `CHECK` constraint enforcement).
 
 ### Table Responsibilities & Constraints
 

@@ -77,11 +77,11 @@ This document records every design, operational, security, and deployment assump
   1. Installing frontend packages via `npm` / Vite / Webpack or committing large third-party vendor directories into Git.
 - **Why Selected:** Adheres strictly to the no-Node.js / pure Core PHP stack constraint and keeps the Git repository clean and lightweight.
 
-## 12. MySQL 8.0 & XAMPP MariaDB 10.4 Cross-Compatibility
-- **Assumption:** The schema uses standard `InnoDB`, `utf8mb4_unicode_ci`, `TEXT` for `audit_logs.details` (rather than engine-specific `JSON` column nuances), and avoids stored `DELIMITER //` triggers so `sql/schema.sql` imports cleanly via phpMyAdmin, `mysql` CLI, and PHP PDO on both MySQL 8.0+ and XAMPP's MariaDB 10.4+.
+## 12. MySQL 8.0.16+ & XAMPP MariaDB 10.4+ Cross-Compatibility
+- **Assumption:** The schema uses standard `InnoDB`, `utf8mb4_unicode_ci`, `TEXT` for `audit_logs.details` (rather than engine-specific `JSON` column nuances), and avoids stored `DELIMITER //` triggers so `sql/schema.sql` imports cleanly via phpMyAdmin, `mysql` CLI, and PHP PDO on **MySQL 8.0.16+** and **MariaDB 10.4+** (which enforce `CHECK` constraints; older MySQL versions prior to 8.0.16 do not enforce `CHECK` constraints).
 - **Alternatives Considered:**
   1. Adding `BEFORE UPDATE` / `BEFORE DELETE` MySQL triggers on `points_ledger` requiring `DELIMITER` syntax and trigger privileges.
-- **Why Selected:** `ON DELETE RESTRICT` foreign keys, application-layer immutability (no update/delete endpoints for ledger rows), and table-level `CHECK` constraints enforce integrity reliably across both MySQL 8 and XAMPP MariaDB without import privilege failures.
+- **Why Selected:** `ON DELETE RESTRICT` foreign keys, application-layer immutability (no update/delete endpoints for ledger rows), and table-level `CHECK` constraints enforce integrity reliably across MySQL 8.0.16+ and XAMPP MariaDB 10.4+ without import privilege failures.
 
 ## 13. Soft Deactivation Over Hard Deletion (`ON DELETE RESTRICT`)
 - **Assumption:** Core transactional entities (`users`, `products`, `batches`, `product_codes`, `purchase_claims`, `rewards`, `redemptions`, `points_ledger`, `audit_logs`) use `ON DELETE RESTRICT` rather than cascading deletes.
