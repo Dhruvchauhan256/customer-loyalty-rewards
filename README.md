@@ -65,8 +65,9 @@ VeroBox Rewards is a Core PHP 8+ and MariaDB/MySQL loyalty platform for factory-
 
 ## GitHub & Deployment Links
 
-- **GitHub Repository:** Not yet pushed to a remote (`git remote` is currently unconfigured locally; add your repository URL when publishing).
-- **Live Deployment:** Not deployed publicly. The application is verified locally on XAMPP / MariaDB `10.4.32`; production deployment steps and checklist are provided in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/PRODUCTION_CHECKLIST.md](docs/PRODUCTION_CHECKLIST.md).
+- **GitHub Repository:** https://github.com/Dhruvchauhan256/customer-loyalty-rewards
+- **Repository Visibility:** Public
+- **Live Deployment:** Not deployed publicly yet. The application has been tested locally using XAMPP and MariaDB 10.4.32. Production deployment instructions are available in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/PRODUCTION_CHECKLIST.md](docs/PRODUCTION_CHECKLIST.md).
 
 ---
 
